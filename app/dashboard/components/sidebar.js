@@ -23,7 +23,7 @@ const navigation = [
   { name: "Attendance", href: "/dashboard/attendance", icon: CalendarCheck },
   { name: "Fees", href: "/dashboard/fees", icon: Wallet },
   { name: "Notice", href: "/dashboard/notices", icon: ChartNoAxesColumn },
-  { name: "Settings", href: "/dashboard/settings", icon: Settings },
+  
 ];
 
 export default function Sidebar() {

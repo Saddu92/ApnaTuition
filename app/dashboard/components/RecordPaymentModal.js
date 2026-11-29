@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   X,
@@ -11,117 +12,542 @@ import {
   AlertCircle,
   CheckCircle2,
   MessageCircle,
+  CalendarDays,
+  Clock,
+  RefreshCw,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 
 const supabase = createClient();
 
+// Currency formatting
 const formatCurrency = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN", {
     maximumFractionDigits: 2,
   })}`;
+
+// Convert currency to integer paise
+const toPaise = (amount) =>
+  Math.round(Number(amount || 0) * 100);
+
+// Format date
+function formatDate(date) {
+  if (!date) return "—";
+
+  const value =
+    date.length === 10
+      ? `${date}T00:00:00+05:30`
+      : date;
+
+  return new Date(value).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+// Format billing month
+function formatMonth(date) {
+  if (!date) return "Tuition Fee";
+
+  return new Date(
+    `${date}T00:00:00+05:30`
+  ).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+// Due status configuration
+const dueStatusConfig = {
+  overdue: {
+    label: "Overdue",
+    className: "bg-red-100 text-red-700",
+  },
+  due_today: {
+    label: "Due Today",
+    className: "bg-orange-100 text-orange-700",
+  },
+  upcoming: {
+    label: "Upcoming",
+    className: "bg-blue-100 text-blue-700",
+  },
+  paid: {
+    label: "Paid",
+    className: "bg-emerald-100 text-emerald-700",
+  },
+  unknown: {
+    label: "Unknown",
+    className: "bg-slate-100 text-slate-600",
+  },
+};
 
 export default function RecordPaymentModal({
   student,
   onClose,
   onSuccess,
 }) {
-  const pendingAmount = Number(student.pending_amount || 0);
+  const studentId = student.student_id || student.id;
 
-  const [amount, setAmount] = useState(
-    String(pendingAmount)
-  );
+  const storageKey = `tuitionpro:pending-payment:${studentId}`;
+
+  const [fees, setFees] = useState([]);
+  const [selectedMonths, setSelectedMonths] = useState([]);
+  const [amounts, setAmounts] = useState({});
 
   const [paymentMethod, setPaymentMethod] =
     useState("cash");
 
   const [notes, setNotes] = useState("");
+
+  const [fetching, setFetching] = useState(true);
   const [loading, setLoading] = useState(false);
+
   const [error, setError] = useState("");
+  const [fetchError, setFetchError] = useState("");
+
   const [paymentResult, setPaymentResult] =
     useState(null);
 
+  const [pendingRequest, setPendingRequest] =
+    useState(null);
+
+  const [reloadKey, setReloadKey] = useState(0);
+
   const submitting = useRef(false);
 
-  const remainingAmount = Math.max(
-    0,
-    pendingAmount - Number(amount || 0)
+  // Fetch all pending billing cycles
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchPendingFees() {
+      setFetching(true);
+      setFetchError("");
+      setError("");
+
+      try {
+        if (!studentId) {
+          throw new Error("Student ID is missing.");
+        }
+
+        // Recover an unconfirmed payment after reload
+        const savedRequest =
+          sessionStorage.getItem(storageKey);
+
+        if (savedRequest) {
+          const request = JSON.parse(savedRequest);
+
+          if (!cancelled) {
+            setPendingRequest(request);
+            setPaymentMethod(request.p_payment_method);
+            setNotes(request.p_notes || "");
+          }
+        }
+
+        // Generate missing billing cycles
+        const { error: generationError } =
+          await supabase.rpc("generate_recurring_fees");
+
+        if (generationError) {
+          throw generationError;
+        }
+
+        // Fetch pending fees for this student
+        const { data, error: rpcError } =
+          await supabase.rpc(
+            "get_student_pending_fees",
+            {
+              p_student_id: studentId,
+            }
+          );
+
+        if (rpcError) throw rpcError;
+
+        if (cancelled) return;
+
+        const records = data || [];
+
+        setFees(records);
+
+        // Default amount for each month
+        const initialAmounts = {};
+
+        records.forEach((fee) => {
+          initialAmounts[fee.fee_charge_id] =
+            String(fee.pending_amount);
+        });
+
+        // Automatically select the clicked month,
+        // if it still has pending fees.
+        const initialSelection = records.some(
+          (fee) =>
+            fee.fee_charge_id === student.fee_charge_id
+        )
+          ? [student.fee_charge_id]
+          : [];
+
+        setAmounts(initialAmounts);
+        setSelectedMonths(initialSelection);
+
+      } catch (err) {
+        console.error("Fetch pending fees error:", err);
+
+        if (!cancelled) {
+          setFetchError(
+            err.message || "Unable to load pending fees."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setFetching(false);
+        }
+      }
+    }
+
+    fetchPendingFees();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    studentId,
+    student.fee_charge_id,
+    storageKey,
+    reloadKey,
+  ]);
+
+  // Lock editing while a transaction is unconfirmed
+  const formLocked = loading || Boolean(pendingRequest);
+
+  // Calculate total outstanding balance
+  const totalOutstandingPaise = fees.reduce(
+    (total, fee) =>
+      total + toPaise(fee.pending_amount),
+    0
   );
 
-  // Save payment to Supabase
-  async function handleSubmit(event) {
-    event.preventDefault();
+  // Calculate currently due balance
+  const currentlyDuePaise = fees
+    .filter(
+      (fee) =>
+        fee.due_status === "overdue" ||
+        fee.due_status === "due_today"
+    )
+    .reduce(
+      (total, fee) =>
+        total + toPaise(fee.pending_amount),
+      0
+    );
 
-    if (submitting.current || paymentResult) return;
+  // Calculate upcoming balance
+  const upcomingBalancePaise = fees
+    .filter(
+      (fee) => fee.due_status === "upcoming"
+    )
+    .reduce(
+      (total, fee) =>
+        total + toPaise(fee.pending_amount),
+      0
+    );
+
+  // Calculate overdue balance
+  const overdueBalancePaise = fees
+    .filter(
+      (fee) => fee.due_status === "overdue"
+    )
+    .reduce(
+      (total, fee) =>
+        total + toPaise(fee.pending_amount),
+      0
+    );
+
+  // Calculate selected payment total
+  const totalPaymentPaise = selectedMonths.reduce(
+    (total, id) => {
+      const amount = Number(amounts[id]);
+
+      return total + (
+        Number.isFinite(amount) && amount > 0
+          ? toPaise(amount)
+          : 0
+      );
+    },
+    0
+  );
+
+  const totalPayment = totalPaymentPaise / 100;
+
+  // Calculate remaining outstanding after payment
+  const remainingAmount = Math.max(
+    0,
+    totalOutstandingPaise - totalPaymentPaise
+  ) / 100;
+
+  // Calculate currently due balance after payment
+  const selectedDuePaymentPaise = fees
+    .filter(
+      (fee) =>
+        selectedMonths.includes(fee.fee_charge_id) &&
+        (
+          fee.due_status === "overdue" ||
+          fee.due_status === "due_today"
+        )
+    )
+    .reduce((total, fee) => {
+      const amount = Number(
+        amounts[fee.fee_charge_id]
+      );
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return total;
+      }
+
+      return total + Math.min(
+        toPaise(amount),
+        toPaise(fee.pending_amount)
+      );
+    }, 0);
+
+  const remainingDue = Math.max(
+    0,
+    currentlyDuePaise - selectedDuePaymentPaise
+  ) / 100;
+
+  // Select or deselect an individual month
+  function toggleMonth(fee) {
+    if (formLocked) return;
+
+    const id = fee.fee_charge_id;
 
     setError("");
 
-    const paymentAmount = Number(amount);
+    setSelectedMonths((previous) =>
+      previous.includes(id)
+        ? previous.filter((item) => item !== id)
+        : [...previous, id]
+    );
+  }
 
-    // Validate amount
-    if (
-      !Number.isFinite(paymentAmount) ||
-      paymentAmount <= 0
-    ) {
-      setError("Please enter a valid payment amount.");
-      return;
-    }
+  // Select all pending months
+  function selectAllMonths() {
+    if (formLocked) return;
 
-    if (paymentAmount > pendingAmount) {
-      setError(
-        "Payment cannot exceed the outstanding balance."
+    setSelectedMonths(
+      fees.map((fee) => fee.fee_charge_id)
+    );
+
+    setError("");
+  }
+
+  // Clear all selections
+  function clearAllMonths() {
+    if (formLocked) return;
+
+    setSelectedMonths([]);
+    setError("");
+  }
+
+  // Select only currently due months
+  function selectDueMonths() {
+    if (formLocked) return;
+
+    setSelectedMonths(
+      fees
+        .filter(
+          (fee) =>
+            fee.due_status === "overdue" ||
+            fee.due_status === "due_today"
+        )
+        .map((fee) => fee.fee_charge_id)
+    );
+
+    setError("");
+  }
+
+  // Update individual month amount
+  function updateAmount(id, value) {
+    if (formLocked) return;
+
+    setAmounts((previous) => ({
+      ...previous,
+      [id]: value,
+    }));
+
+    setError("");
+  }
+
+  // Set full pending payment
+  function setFullPayment(fee) {
+    updateAmount(
+      fee.fee_charge_id,
+      String(fee.pending_amount)
+    );
+  }
+
+  // Set half pending payment
+  function setHalfPayment(fee) {
+    const halfPaise = Math.ceil(
+      toPaise(fee.pending_amount) / 2
+    );
+
+    updateAmount(
+      fee.fee_charge_id,
+      (halfPaise / 100).toFixed(2)
+    );
+  }
+
+  // Validate payment amounts
+  function isValidAmount(fee) {
+    if (!fee) return false;
+
+    const rawAmount = String(
+      amounts[fee.fee_charge_id] || ""
+    );
+
+    const amount = Number(rawAmount);
+
+    return (
+      /^\d+(\.\d{1,2})?$/.test(rawAmount) &&
+      Number.isFinite(amount) &&
+      amount > 0 &&
+      toPaise(amount) <= toPaise(fee.pending_amount)
+    );
+  }
+
+  const isValidPayment =
+    selectedMonths.length > 0 &&
+    selectedMonths.every((id) => {
+      const fee = fees.find(
+        (item) => item.fee_charge_id === id
       );
-      return;
-    }
 
-    if (!/^\d+(\.\d{1,2})?$/.test(amount)) {
-      setError("Enter an amount with up to two decimal places.");
-      return;
-    }
+      return isValidAmount(fee);
+    });
 
-    if (!student.fee_charge_id) {
-      setError("Generate the monthly fee first.");
-      return;
-    }
+  // Execute a new or previously unconfirmed transaction
+  async function executePayment(request) {
+    if (submitting.current || paymentResult) return;
 
     submitting.current = true;
+
     setLoading(true);
+    setError("");
 
     try {
+      // Persist the exact request before sending it.
+      // This protects retries after a page reload.
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify(request)
+      );
+
+      setPendingRequest(request);
+
       const { data, error: rpcError } =
-        await supabase.rpc("record_fee_payment", {
-          p_fee_charge_id: student.fee_charge_id,
-          p_amount: paymentAmount,
-          p_payment_method: paymentMethod,
-          p_notes: notes.trim() || null,
-        });
+        await supabase.rpc(
+          "record_multi_month_payment",
+          request
+        );
 
       if (rpcError) throw rpcError;
 
-      const result = data?.[0];
-
-      if (!result) {
+      // New RPC returns a JSON object
+      if (!data?.payment_id) {
         throw new Error(
-          "Payment response unavailable. Refresh records before retrying."
+          "Payment confirmation unavailable."
         );
       }
 
-      setPaymentResult(result);
+      setPaymentResult(data);
+      setPendingRequest(null);
 
-    } catch (error) {
-      console.error("Record payment error:", error);
+      sessionStorage.removeItem(storageKey);
+
+    } catch (err) {
+      console.error("Record payment error:", err);
 
       setError(
-        error.message || "Unable to confirm payment. Refresh records before retrying."
+        (err.message || "Unable to confirm payment.") +
+        " Check payment history or retry the same request. Do not record a new payment for the same transaction."
       );
+
     } finally {
-      setLoading(false);
       submitting.current = false;
+      setLoading(false);
     }
   }
 
-  // Generate WhatsApp confirmation link
+  // Submit payment
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (
+      submitting.current ||
+      paymentResult ||
+      pendingRequest ||
+      fetching ||
+      fetchError
+    ) {
+      return;
+    }
+
+    setError("");
+
+    if (!studentId) {
+      setError("Student ID is missing.");
+      return;
+    }
+
+    if (!selectedMonths.length) {
+      setError("Select at least one billing month.");
+      return;
+    }
+
+    if (!isValidPayment) {
+      setError(
+        "Enter a valid payment amount for every selected month."
+      );
+      return;
+    }
+
+    if (!["cash", "online"].includes(paymentMethod)) {
+      setError("Select a valid payment method.");
+      return;
+    }
+
+    const allocations = selectedMonths.map((id) => ({
+      fee_charge_id: id,
+      amount: toPaise(amounts[id]) / 100,
+    }));
+
+    const confirmed = window.confirm(
+      `Record ${formatCurrency(totalPayment)} for ${selectedMonths.length} billing month(s)?`
+    );
+
+    if (!confirmed) return;
+
+    const request = {
+      p_student_id: studentId,
+      p_allocations: allocations,
+      p_payment_method: paymentMethod,
+      p_request_id: crypto.randomUUID(),
+      p_notes: notes.trim() || null,
+    };
+
+    await executePayment(request);
+  }
+
+  // Retry using the exact same request ID and allocations
+  async function retryPayment() {
+    if (!pendingRequest || submitting.current) return;
+
+    await executePayment(pendingRequest);
+  }
+
+  // Generate month-wise WhatsApp confirmation
   function getWhatsAppLink() {
     if (!paymentResult) return null;
 
@@ -129,7 +555,6 @@ export default function RecordPaymentModal({
       paymentResult.parent_phone || ""
     ).replace(/\D/g, "");
 
-    // Normalize Indian phone numbers
     if (phone.length === 11 && phone.startsWith("0")) {
       phone = phone.slice(1);
     }
@@ -142,20 +567,30 @@ export default function RecordPaymentModal({
       return null;
     }
 
-    const billingMonth = paymentResult.billing_month
-      ? new Date(
-          `${paymentResult.billing_month}T00:00:00`
-        ).toLocaleDateString("en-IN", {
-          month: "long",
-          year: "numeric",
-        })
-      : "Tuition";
-
-    const paymentDate = new Date(
-      paymentResult.payment_date
-    ).toLocaleDateString("en-IN", {
-      timeZone: "Asia/Kolkata",
-    });
+    const monthDetails = (
+      paymentResult.allocations || []
+    )
+      .map((allocation, index) => {
+        return `${index + 1}. *${formatMonth(
+          allocation.billing_month
+        )}*
+Billing Period: ${formatDate(
+          allocation.period_start
+        )} - ${formatDate(allocation.period_end)}
+Due Date: ${formatDate(allocation.due_date)}
+Amount Received: ${formatCurrency(
+          allocation.amount_paid
+        )}
+Remaining: ${formatCurrency(
+          allocation.remaining_amount
+        )}
+Status: ${
+          Number(allocation.remaining_amount) === 0
+            ? "Fully Paid"
+            : "Partially Paid"
+        }`;
+      })
+      .join("\n\n");
 
     const message = `Dear Parent,
 
@@ -163,49 +598,84 @@ We have successfully received the tuition fee payment for *${paymentResult.stude
 
 *Payment Details*
 
-Month: ${billingMonth}
-Amount Received: ${formatCurrency(paymentResult.amount_paid)}
-Payment Method: ${paymentResult.payment_method === "cash" ? "Cash" : "Online"}
-Payment Date: ${paymentDate}
+Total Amount Received: ${formatCurrency(
+      paymentResult.amount_paid
+    )}
+Payment Method: ${
+      paymentResult.payment_method === "cash"
+        ? "Cash"
+        : "Online / UPI"
+    }
+Payment Date: ${formatDate(paymentResult.payment_date)}
 
-Total Fee: ${formatCurrency(paymentResult.total_fee)}
-Total Paid: ${formatCurrency(paymentResult.total_paid)}
-Remaining Balance: ${formatCurrency(paymentResult.remaining_amount)}
+*Month-wise Payment Breakdown*
+
+${monthDetails}
+
+*Overall Fee Summary*
+
+Currently Due: ${formatCurrency(
+      paymentResult.currently_due
+    )}
+Upcoming Fees: ${formatCurrency(
+      paymentResult.upcoming_balance
+    )}
+Total Outstanding: ${formatCurrency(
+      paymentResult.total_outstanding
+    )}
 
 Receipt No: ${paymentResult.receipt_number}
-
-${
-  Number(paymentResult.remaining_amount) === 0
-    ? "Your tuition fees for this month are fully paid."
-    : "The remaining balance is mentioned above."
-}
 
 Thank you for your payment and continued support!
 
 Regards,
 Tuition Administration`;
 
-    return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+    return `https://wa.me/${phone}?text=${encodeURIComponent(
+      message
+    )}`;
   }
 
   function handleDone() {
-    onSuccess?.(paymentResult);
+    if (paymentResult) {
+      onSuccess?.(paymentResult);
+    }
+  }
+
+  function handleClose() {
+    if (loading) return;
+
+    if (paymentResult) {
+      handleDone();
+      return;
+    }
+
+    if (pendingRequest) {
+      const confirmed = window.confirm(
+        "This payment has not been confirmed. Its request is saved in this browser tab. Reopen this student to retry the same transaction. Close anyway?"
+      );
+
+      if (!confirmed) return;
+    }
+
+    onClose?.();
   }
 
   const whatsappLink = getWhatsAppLink();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 backdrop-blur-sm sm:p-4">
 
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-modal-title"
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white shadow-2xl"
+        className="max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl"
       >
 
         {/* Modal header */}
-        <div className="flex items-center justify-between border-b border-slate-100 p-6">
+
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white p-5 sm:p-6">
 
           <div className="flex items-center gap-3">
 
@@ -222,7 +692,7 @@ Tuition Administration`;
               </h2>
 
               <p className="text-sm text-slate-500">
-                Manage student fee payment
+                Manage month-wise tuition fees
               </p>
             </div>
 
@@ -231,7 +701,7 @@ Tuition Administration`;
           <button
             type="button"
             disabled={loading}
-            onClick={paymentResult ? handleDone : onClose}
+            onClick={handleClose}
             aria-label="Close payment modal"
             className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
           >
@@ -244,7 +714,7 @@ Tuition Administration`;
 
           /* Payment success screen */
 
-          <div className="p-6">
+          <div className="p-5 sm:p-6">
 
             <div className="flex flex-col items-center text-center">
 
@@ -266,12 +736,15 @@ Tuition Administration`;
 
             </div>
 
-            {/* Payment receipt summary */}
+            {/* Student and payment information */}
 
-            <div className="mt-6 space-y-4 rounded-2xl bg-slate-50 p-5 text-sm">
+            <div className="mt-6 space-y-3 rounded-2xl bg-slate-50 p-5 text-sm">
 
               <div className="flex justify-between gap-3">
-                <span className="text-slate-500">Student</span>
+                <span className="text-slate-500">
+                  Student
+                </span>
+
                 <span className="text-right font-semibold">
                   {paymentResult.student_name}
                 </span>
@@ -289,25 +762,151 @@ Tuition Administration`;
 
               <div className="flex justify-between">
                 <span className="text-slate-500">
-                  Total Paid
+                  Payment Date
                 </span>
 
-                <span className="font-semibold text-emerald-600">
-                  {formatCurrency(paymentResult.total_paid)}
+                <span className="font-semibold">
+                  {formatDate(paymentResult.payment_date)}
                 </span>
               </div>
 
               <div className="flex justify-between">
                 <span className="text-slate-500">
-                  Remaining Balance
+                  Billing Months
                 </span>
 
-                <span className="font-semibold text-orange-600">
-                  {formatCurrency(paymentResult.remaining_amount)}
+                <span className="font-semibold">
+                  {paymentResult.allocations?.length || 0}
+                </span>
+              </div>
+
+            </div>
+
+            {/* Month-wise payment breakdown */}
+
+            <h3 className="mt-6 font-bold text-slate-900">
+              Month-wise Payment Breakdown
+            </h3>
+
+            <div className="mt-3 space-y-3">
+
+              {(paymentResult.allocations || []).map(
+                (allocation) => (
+
+                  <div
+                    key={allocation.fee_charge_id}
+                    className="rounded-2xl border border-slate-200 p-4"
+                  >
+
+                    <div className="flex items-center justify-between gap-2">
+
+                      <h4 className="font-bold text-slate-900">
+                        {formatMonth(
+                          allocation.billing_month
+                        )}
+                      </h4>
+
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          Number(
+                            allocation.remaining_amount
+                          ) === 0
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-orange-100 text-orange-700"
+                        }`}
+                      >
+                        {Number(
+                          allocation.remaining_amount
+                        ) === 0
+                          ? "Fully Paid"
+                          : "Partial"}
+                      </span>
+
+                    </div>
+
+                    <p className="mt-1 text-xs text-slate-500">
+                      {formatDate(allocation.period_start)}
+                      {" — "}
+                      {formatDate(allocation.period_end)}
+                    </p>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+
+                      <div>
+                        <p className="text-slate-500">
+                          Amount Received
+                        </p>
+
+                        <p className="font-bold text-emerald-600">
+                          {formatCurrency(
+                            allocation.amount_paid
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="text-slate-500">
+                          Remaining
+                        </p>
+
+                        <p className="font-bold text-orange-600">
+                          {formatCurrency(
+                            allocation.remaining_amount
+                          )}
+                        </p>
+                      </div>
+
+                    </div>
+
+                  </div>
+
+                )
+              )}
+
+            </div>
+
+            {/* Updated balances */}
+
+            <div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-5 text-sm">
+
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  Currently Due
+                </span>
+
+                <span className="font-bold text-red-600">
+                  {formatCurrency(
+                    paymentResult.currently_due
+                  )}
+                </span>
+              </div>
+
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  Upcoming Fees
+                </span>
+
+                <span className="font-bold text-blue-600">
+                  {formatCurrency(
+                    paymentResult.upcoming_balance
+                  )}
+                </span>
+              </div>
+
+              <div className="flex justify-between border-t border-slate-200 pt-3">
+                <span className="font-semibold">
+                  Total Outstanding
+                </span>
+
+                <span className="font-bold text-orange-600">
+                  {formatCurrency(
+                    paymentResult.total_outstanding
+                  )}
                 </span>
               </div>
 
               <div className="border-t border-slate-200 pt-3">
+
                 <p className="text-xs text-slate-500">
                   Receipt Number
                 </p>
@@ -315,13 +914,15 @@ Tuition Administration`;
                 <p className="mt-1 break-all text-xs font-semibold text-slate-700">
                   {paymentResult.receipt_number}
                 </p>
+
               </div>
 
             </div>
 
-            {/* WhatsApp button */}
+            {/* WhatsApp confirmation */}
 
             {whatsappLink ? (
+
               <a
                 href={whatsappLink}
                 target="_blank"
@@ -331,12 +932,14 @@ Tuition Administration`;
                 <MessageCircle size={20} />
                 Send WhatsApp Confirmation
               </a>
+
             ) : (
+
               <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-700">
-                Valid parent phone number not available.
-                Payment is saved, but WhatsApp confirmation
-                cannot be prepared.
+                Payment is saved, but a valid parent phone
+                number is not available.
               </p>
+
             )}
 
             <button
@@ -349,15 +952,145 @@ Tuition Administration`;
 
           </div>
 
+        ) : pendingRequest ? (
+
+          /* Unconfirmed payment recovery */
+
+          <div className="space-y-5 p-6">
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+
+              <div className="flex items-center gap-2 font-bold text-amber-800">
+                <AlertCircle size={20} />
+                Unconfirmed Payment
+              </div>
+
+              <p className="mt-2 text-sm text-amber-700">
+                A previous payment request has not been
+                confirmed. Retry the same request to avoid
+                creating a duplicate payment.
+              </p>
+
+              <p className="mt-4 text-sm text-amber-700">
+                Payment Amount
+              </p>
+
+              <p className="text-2xl font-bold text-amber-900">
+                {formatCurrency(
+                  pendingRequest.p_allocations.reduce(
+                    (total, item) =>
+                      total + Number(item.amount),
+                    0
+                  )
+                )}
+              </p>
+
+              <p className="mt-2 text-sm text-amber-700">
+                {pendingRequest.p_allocations.length} billing
+                month(s)
+              </p>
+
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
+              >
+                {error}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={retryPayment}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 font-semibold text-white disabled:opacity-50"
+            >
+              {loading ? (
+                <Loader2 size={20} className="animate-spin" />
+              ) : (
+                <RefreshCw size={20} />
+              )}
+
+              {loading
+                ? "Confirming Payment..."
+                : "Retry Same Payment"}
+            </button>
+
+            <p className="text-center text-xs text-slate-500">
+              If the error persists, verify the payment
+              history before attempting another transaction.
+            </p>
+
+          </div>
+
+        ) : fetching ? (
+
+          /* Loading state */
+
+          <div className="flex flex-col items-center justify-center p-12">
+
+            <Loader2
+              size={36}
+              className="animate-spin text-blue-600"
+            />
+
+            <p className="mt-4 font-semibold text-slate-700">
+              Loading pending fees...
+            </p>
+
+            <p className="mt-1 text-center text-sm text-slate-500">
+              Checking billing cycles and payment records
+            </p>
+
+          </div>
+
+        ) : fetchError ? (
+
+          /* Fetch error state */
+
+          <div className="p-6">
+
+            <div className="rounded-2xl bg-red-50 p-5 text-red-700">
+
+              <div className="flex items-center gap-2 font-bold">
+                <AlertCircle size={20} />
+                Unable to load fees
+              </div>
+
+              <p className="mt-2 text-sm">
+                {fetchError}
+              </p>
+
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setReloadKey((previous) => previous + 1)
+              }
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 font-semibold text-white"
+            >
+              <RefreshCw size={18} />
+              Try Again
+            </button>
+
+          </div>
+
         ) : (
 
-          /* Payment form */
+          /* Multi-month payment form */
 
-          <form onSubmit={handleSubmit} className="space-y-6 p-6">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-6 p-5 sm:p-6"
+          >
 
             {/* Student information */}
 
             <div className="rounded-2xl border border-slate-200 p-4">
+
               <p className="text-xs font-medium uppercase text-slate-400">
                 Student
               </p>
@@ -369,233 +1102,611 @@ Tuition Administration`;
               <p className="text-sm text-slate-500">
                 Standard {student.standard || "—"}
               </p>
-            </div>
-
-            {/* Fee details */}
-
-            <div className="space-y-3 rounded-2xl bg-slate-50 p-5">
-
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-500">
-                  Monthly Fee
-                </span>
-
-                <span className="font-semibold">
-                  {formatCurrency(student.monthly_fee)}
-                </span>
-              </div>
-
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-500">
-                  Previously Paid
-                </span>
-
-                <span className="font-semibold text-emerald-600">
-                  {formatCurrency(student.total_paid)}
-                </span>
-              </div>
-
-              <div className="flex justify-between border-t border-slate-200 pt-3">
-                <span className="font-semibold text-slate-700">
-                  Outstanding Balance
-                </span>
-
-                <span className="text-lg font-bold text-orange-600">
-                  {formatCurrency(pendingAmount)}
-                </span>
-              </div>
 
             </div>
 
-            {/* Payment amount */}
+            {/* Fee summary cards */}
 
-            <div>
-              <label
-                htmlFor="payment-amount"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                Payment Amount
-              </label>
+            <div className="grid grid-cols-2 gap-3">
 
-              <div className="flex items-center rounded-xl border border-slate-200 px-4 focus-within:border-blue-500">
+              <div className="rounded-2xl border border-red-100 bg-red-50 p-4">
 
-                <span className="text-xl font-semibold text-slate-400">
-                  ₹
-                </span>
+                <p className="text-xs font-medium text-red-600">
+                  Currently Due
+                </p>
 
-                <input
-                  id="payment-amount"
-                  type="number"
-                  min="0.01"
-                  max={pendingAmount}
-                  step="0.01"
-                  required
-                  disabled={loading}
-                  value={amount}
-                  onChange={(event) =>
-                    setAmount(event.target.value)
-                  }
-                  className="w-full bg-transparent px-3 py-3 text-xl font-semibold text-slate-900 outline-none"
+                <p className="mt-2 text-xl font-bold text-red-700">
+                  {formatCurrency(
+                    currentlyDuePaise / 100
+                  )}
+                </p>
+
+              </div>
+
+              <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
+
+                <p className="text-xs font-medium text-blue-600">
+                  Upcoming Fees
+                </p>
+
+                <p className="mt-2 text-xl font-bold text-blue-700">
+                  {formatCurrency(
+                    upcomingBalancePaise / 100
+                  )}
+                </p>
+
+              </div>
+
+              <div className="rounded-2xl border border-orange-100 bg-orange-50 p-4">
+
+                <p className="text-xs font-medium text-orange-600">
+                  Overdue Fees
+                </p>
+
+                <p className="mt-2 text-xl font-bold text-orange-700">
+                  {formatCurrency(
+                    overdueBalancePaise / 100
+                  )}
+                </p>
+
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+
+                <p className="text-xs font-medium text-slate-500">
+                  Total Outstanding
+                </p>
+
+                <p className="mt-2 text-xl font-bold text-slate-900">
+                  {formatCurrency(
+                    totalOutstandingPaise / 100
+                  )}
+                </p>
+
+              </div>
+
+            </div>
+
+            {/* Empty state */}
+
+            {fees.length === 0 ? (
+
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-8 text-center">
+
+                <CheckCircle2
+                  size={40}
+                  className="mx-auto text-emerald-600"
                 />
 
-              </div>
+                <h3 className="mt-3 font-bold text-emerald-800">
+                  No Pending Monthly Fees
+                </h3>
 
-              <div className="mt-2 flex gap-2">
-
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() =>
-                    setAmount(String(pendingAmount))
-                  }
-                  className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600"
-                >
-                  Full Payment
-                </button>
+                <p className="mt-2 text-sm text-emerald-700">
+                  No unpaid monthly billing cycles are
+                  currently available.
+                </p>
 
                 <button
                   type="button"
-                  disabled={loading}
-                  onClick={() =>
-                    setAmount((pendingAmount / 2).toFixed(2))
-                  }
-                  className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600"
+                  onClick={handleClose}
+                  className="mt-5 rounded-xl bg-emerald-600 px-6 py-2.5 font-semibold text-white"
                 >
-                  Half Payment
+                  Close
                 </button>
 
               </div>
-            </div>
 
-            {/* Payment method */}
+            ) : (
 
-            <div>
-              <p className="mb-2 text-sm font-semibold text-slate-700">
-                Payment Method
-              </p>
+              <>
 
-              <div className="grid grid-cols-2 gap-3">
+                {/* Month selection */}
 
-                {[
-                  {
-                    value: "cash",
-                    label: "Cash",
-                    icon: Banknote,
-                  },
-                  {
-                    value: "online",
-                    label: "Online / UPI",
-                    icon: Smartphone,
-                  },
-                ].map((method) => {
-                  const Icon = method.icon;
+                <div>
 
-                  return (
+                  <div className="flex items-center justify-between gap-2">
+
+                    <h3 className="font-bold text-slate-900">
+                      Select Billing Months
+                    </h3>
+
+                    <span className="text-xs font-medium text-blue-600">
+                      {selectedMonths.length} selected
+                    </span>
+
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+
                     <button
                       type="button"
-                      key={method.value}
-                      disabled={loading}
-                      aria-pressed={
-                        paymentMethod === method.value
-                      }
-                      onClick={() =>
-                        setPaymentMethod(method.value)
-                      }
-                      className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition ${
-                        paymentMethod === method.value
-                          ? "border-blue-500 bg-blue-50 text-blue-600"
-                          : "border-slate-200 text-slate-500 hover:bg-slate-50"
-                      }`}
+                      disabled={formLocked}
+                      onClick={selectAllMonths}
+                      className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600"
                     >
-                      <Icon size={25} />
-
-                      <span className="text-sm font-semibold">
-                        {method.label}
-                      </span>
+                      Select All
                     </button>
-                  );
-                })}
 
-              </div>
-            </div>
+                    <button
+                      type="button"
+                      disabled={formLocked}
+                      onClick={selectDueMonths}
+                      className="rounded-lg bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-600"
+                    >
+                      Select Due Only
+                    </button>
 
-            {/* Optional notes */}
+                    <button
+                      type="button"
+                      disabled={formLocked}
+                      onClick={clearAllMonths}
+                      className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600"
+                    >
+                      Clear All
+                    </button>
 
-            <div>
-              <label
-                htmlFor="payment-notes"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                Notes (Optional)
-              </label>
+                  </div>
 
-              <textarea
-                id="payment-notes"
-                rows={3}
-                disabled={loading}
-                value={notes}
-                onChange={(event) =>
-                  setNotes(event.target.value)
-                }
-                placeholder="Transaction ID or additional notes..."
-                className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500"
-              />
-            </div>
+                  <div className="mt-4 space-y-3">
 
-            {/* Remaining balance */}
+                    {fees.map((fee) => {
+                      const id = fee.fee_charge_id;
 
-            <div className="flex items-center justify-between rounded-xl bg-emerald-50 p-4">
-              <span className="text-sm font-medium text-emerald-800">
-                Remaining After Payment
-              </span>
+                      const selected =
+                        selectedMonths.includes(id);
 
-              <span className="text-lg font-bold text-emerald-700">
-                {formatCurrency(remainingAmount)}
-              </span>
-            </div>
+                      const status =
+                        dueStatusConfig[fee.due_status] ||
+                        dueStatusConfig.unknown;
 
-            {/* Error message */}
+                      const progress =
+                        Number(fee.total_fee) > 0
+                          ? Math.min(
+                              100,
+                              (
+                                Number(fee.total_paid) /
+                                Number(fee.total_fee)
+                              ) * 100
+                            )
+                          : 0;
 
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700"
-              >
-                <AlertCircle size={18} className="shrink-0" />
-                {error}
-              </div>
+                      return (
+
+                        <div
+                          key={id}
+                          className={`rounded-2xl border-2 p-4 transition ${
+                            selected
+                              ? "border-blue-400 bg-blue-50/30"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+
+                          {/* Month checkbox */}
+
+                          <label className="flex cursor-pointer items-start gap-3">
+
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              disabled={formLocked}
+                              onChange={() =>
+                                toggleMonth(fee)
+                              }
+                              className="mt-1 h-5 w-5 shrink-0 accent-blue-600"
+                            />
+
+                            <div className="min-w-0 flex-1">
+
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+
+                                <h4 className="font-bold text-slate-900">
+                                  {formatMonth(
+                                    fee.billing_month
+                                  )}
+                                </h4>
+
+                                <span
+                                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}
+                                >
+                                  {status.label}
+                                </span>
+
+                              </div>
+
+                              {fee.payment_status === "partial" && (
+
+                                <span className="mt-1 inline-block text-xs font-medium text-orange-600">
+                                  Partially Paid
+                                </span>
+
+                              )}
+
+                            </div>
+
+                          </label>
+
+                          {/* Billing period */}
+
+                          <div className="mt-4 space-y-2 text-xs text-slate-500">
+
+                            <div className="flex items-center gap-2">
+
+                              <CalendarDays size={15} />
+
+                              <span>
+                                Billing Period:{" "}
+                                {formatDate(fee.period_start)}
+                                {" — "}
+                                {formatDate(fee.period_end)}
+                              </span>
+
+                            </div>
+
+                            <div className="flex items-center gap-2">
+
+                              <Clock size={15} />
+
+                              <span>
+                                Due Date:{" "}
+                                {formatDate(fee.due_date)}
+                              </span>
+
+                            </div>
+
+                            {fee.days_overdue > 0 && (
+
+                              <p className="font-semibold text-red-600">
+                                {fee.days_overdue} days overdue
+                              </p>
+
+                            )}
+
+                          </div>
+
+                          {/* Monthly fee breakdown */}
+
+                          <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Total Fee
+                              </p>
+
+                              <p className="mt-1 font-semibold">
+                                {formatCurrency(fee.total_fee)}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Paid
+                              </p>
+
+                              <p className="mt-1 font-semibold text-emerald-600">
+                                {formatCurrency(fee.total_paid)}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Pending
+                              </p>
+
+                              <p className="mt-1 font-bold text-orange-600">
+                                {formatCurrency(
+                                  fee.pending_amount
+                                )}
+                              </p>
+                            </div>
+
+                          </div>
+
+                          {/* Payment progress */}
+
+                          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-all"
+                              style={{
+                                width: `${progress}%`,
+                              }}
+                            />
+
+                          </div>
+
+                          {/* Individual payment amount */}
+
+                          {selected && (
+
+                            <div className="mt-4 border-t border-slate-200 pt-4">
+
+                              <label
+                                htmlFor={`amount-${id}`}
+                                className="mb-2 block text-sm font-semibold text-slate-700"
+                              >
+                                Payment Amount
+                              </label>
+
+                              <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 focus-within:border-blue-500">
+
+                                <span className="font-semibold text-slate-400">
+                                  ₹
+                                </span>
+
+                                <input
+                                  id={`amount-${id}`}
+                                  type="number"
+                                  min="0.01"
+                                  max={fee.pending_amount}
+                                  step="0.01"
+                                  required
+                                  disabled={formLocked}
+                                  value={amounts[id] || ""}
+                                  onChange={(event) =>
+                                    updateAmount(
+                                      id,
+                                      event.target.value
+                                    )
+                                  }
+                                  className="w-full bg-transparent px-3 py-3 font-bold text-slate-900 outline-none"
+                                />
+
+                              </div>
+
+                              <div className="mt-2 flex gap-2">
+
+                                <button
+                                  type="button"
+                                  disabled={formLocked}
+                                  onClick={() =>
+                                    setFullPayment(fee)
+                                  }
+                                  className="rounded-lg bg-blue-100 px-3 py-2 text-xs font-semibold text-blue-700"
+                                >
+                                  Full Payment
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={formLocked}
+                                  onClick={() =>
+                                    setHalfPayment(fee)
+                                  }
+                                  className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600"
+                                >
+                                  Half Payment
+                                </button>
+
+                              </div>
+
+                              {!isValidAmount(fee) && (
+
+                                <p className="mt-2 text-xs text-red-600">
+                                  Enter an amount between ₹0.01
+                                  and{" "}
+                                  {formatCurrency(
+                                    fee.pending_amount
+                                  )}.
+                                </p>
+
+                              )}
+
+                            </div>
+
+                          )}
+
+                        </div>
+
+                      );
+                    })}
+
+                  </div>
+
+                </div>
+
+                {/* Payment method */}
+
+                <div>
+
+                  <p className="mb-2 text-sm font-semibold text-slate-700">
+                    Payment Method
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3">
+
+                    {[
+                      {
+                        value: "cash",
+                        label: "Cash",
+                        icon: Banknote,
+                      },
+                      {
+                        value: "online",
+                        label: "Online / UPI",
+                        icon: Smartphone,
+                      },
+                    ].map((method) => {
+                      const Icon = method.icon;
+
+                      return (
+
+                        <button
+                          type="button"
+                          key={method.value}
+                          disabled={formLocked}
+                          aria-pressed={
+                            paymentMethod === method.value
+                          }
+                          onClick={() =>
+                            setPaymentMethod(method.value)
+                          }
+                          className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition ${
+                            paymentMethod === method.value
+                              ? "border-blue-500 bg-blue-50 text-blue-600"
+                              : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                          }`}
+                        >
+
+                          <Icon size={25} />
+
+                          <span className="text-sm font-semibold">
+                            {method.label}
+                          </span>
+
+                        </button>
+
+                      );
+                    })}
+
+                  </div>
+
+                </div>
+
+                {/* Optional notes */}
+
+                <div>
+
+                  <label
+                    htmlFor="payment-notes"
+                    className="mb-2 block text-sm font-semibold text-slate-700"
+                  >
+                    Notes (Optional)
+                  </label>
+
+                  <textarea
+                    id="payment-notes"
+                    rows={3}
+                    disabled={formLocked}
+                    value={notes}
+                    onChange={(event) =>
+                      setNotes(event.target.value)
+                    }
+                    placeholder="Transaction ID or additional notes..."
+                    className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500"
+                  />
+
+                </div>
+
+                {/* Final payment summary */}
+
+                <div className="space-y-3 rounded-2xl bg-slate-50 p-5">
+
+                  <div className="flex justify-between text-sm">
+
+                    <span className="text-slate-500">
+                      Selected Months
+                    </span>
+
+                    <span className="font-semibold">
+                      {selectedMonths.length}
+                    </span>
+
+                  </div>
+
+                  <div className="flex items-center justify-between">
+
+                    <span className="font-semibold text-slate-700">
+                      Total Payment
+                    </span>
+
+                    <span className="text-2xl font-bold text-emerald-600">
+                      {formatCurrency(totalPayment)}
+                    </span>
+
+                  </div>
+
+                  <div className="space-y-3 border-t border-slate-200 pt-3 text-sm">
+
+                    <div className="flex justify-between">
+
+                      <span className="text-slate-500">
+                        Remaining Due
+                      </span>
+
+                      <span className="font-bold text-red-600">
+                        {formatCurrency(remainingDue)}
+                      </span>
+
+                    </div>
+
+                    <div className="flex justify-between">
+
+                      <span className="text-slate-500">
+                        Remaining Outstanding
+                      </span>
+
+                      <span className="font-bold text-orange-600">
+                        {formatCurrency(remainingAmount)}
+                      </span>
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+                {/* Error message */}
+
+                {error && (
+
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700"
+                  >
+
+                    <AlertCircle
+                      size={18}
+                      className="mt-0.5 shrink-0"
+                    />
+
+                    {error}
+
+                  </div>
+
+                )}
+
+                {/* Submit button */}
+
+                <button
+                  type="submit"
+                  disabled={
+                    formLocked || !isValidPayment
+                  }
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+
+                  {loading ? (
+
+                    <>
+                      <Loader2
+                        size={20}
+                        className="animate-spin"
+                      />
+                      Recording Payment...
+                    </>
+
+                  ) : (
+
+                    <>
+                      <Wallet size={20} />
+                      Record {formatCurrency(totalPayment)} Payment
+                    </>
+
+                  )}
+
+                </button>
+
+              </>
+
             )}
-
-            {/* Submit button */}
-
-            <button
-              type="submit"
-              disabled={
-                loading ||
-                !Number.isFinite(Number(amount)) ||
-                Number(amount) <= 0 ||
-                Number(amount) > pendingAmount
-              }
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={20} className="animate-spin" />
-                  Recording Payment...
-                </>
-              ) : (
-                <>
-                  <Wallet size={20} />
-                  Record {formatCurrency(amount)} Payment
-                </>
-              )}
-            </button>
 
           </form>
 
         )}
 
       </div>
+
     </div>
   );
 }

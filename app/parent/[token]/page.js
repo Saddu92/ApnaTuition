@@ -130,11 +130,12 @@ export default async function ParentTokenPage({ params }) {
 
   return (
     <ParentPortal
-      student={{
-        name: student.full_name,
-        className: student.standard || "Standard not set",
-        monthlyFee: Number(student.monthly_fee || 0),
-      }}
+     student={{
+  name: student.full_name,
+  className: student.standard || "Standard not set",
+  monthlyFee: Number(student.monthly_fee || 0),
+  joiningDate: student.joining_date,
+}}
       attendance={attendance}
       feeRecords={feeRecords}
       paymentHistory={paymentHistory}

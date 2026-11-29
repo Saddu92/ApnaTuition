@@ -1,73 +1,66 @@
+
 import {
   Wallet,
   IndianRupee,
   Clock,
-  Users,
 } from "lucide-react";
 
-export default function FeeStats({ students = [] }) {
-  const generated = students.filter(
-    (student) => student.fee_charge_id
-  );
-
-  const expected = students.reduce(
+export default function FeeStats({
+  students = [],
+}) {
+  const totalFees = students.reduce(
     (sum, student) =>
-      sum + Number(student.monthly_fee || 0),
+      sum + Number(student.total_fee || 0),
     0
   );
 
-  const collected = generated.reduce(
+  const totalPaid = students.reduce(
     (sum, student) =>
       sum + Number(student.total_paid || 0),
     0
   );
 
-  const pending = generated.reduce(
+  const totalBalance = students.reduce(
     (sum, student) =>
       sum + Number(student.pending_amount || 0),
     0
   );
 
-  const fullyPaid = generated.filter(
-    (student) => student.payment_status === "paid"
-  ).length;
-
   const formatCurrency = (amount) =>
-    `₹${amount.toLocaleString("en-IN")}`;
+    `₹${amount.toLocaleString("en-IN", {
+      maximumFractionDigits: 2,
+    })}`;
 
   const stats = [
     {
-      title: "Total Expected",
-      value: formatCurrency(expected),
-      description: "Estimated monthly fees",
+      title: "Total Fees",
+      value: totalFees,
+      description: "Total generated tuition fees",
       icon: Wallet,
       color: "bg-blue-100 text-blue-600",
+      textColor: "text-slate-900",
     },
     {
-      title: "Total Collected",
-      value: formatCurrency(collected),
-      description: "Applied to this month's fees",
+      title: "Total Paid",
+      value: totalPaid,
+      description: "Payments received against fees",
       icon: IndianRupee,
       color: "bg-emerald-100 text-emerald-600",
+      textColor: "text-emerald-600",
     },
     {
-      title: "Total Pending",
-      value: formatCurrency(pending),
-      description: "Outstanding generated fees",
+      title: "Balance Fees",
+      value: totalBalance,
+      description: "Total unpaid fees, including upcoming",
       icon: Clock,
       color: "bg-orange-100 text-orange-600",
-    },
-    {
-      title: "Fully Paid Students",
-      value: `${fullyPaid}/${students.length}`,
-      description: "Students with completed payments",
-      icon: Users,
-      color: "bg-purple-100 text-purple-600",
+      textColor: "text-orange-600",
     },
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-3">
+
       {stats.map((stat) => {
         const Icon = stat.icon;
 
@@ -77,6 +70,7 @@ export default function FeeStats({ students = [] }) {
             className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
           >
             <div className="flex items-center justify-between">
+
               <p className="text-sm font-medium text-slate-500">
                 {stat.title}
               </p>
@@ -84,10 +78,11 @@ export default function FeeStats({ students = [] }) {
               <div className={`rounded-xl p-3 ${stat.color}`}>
                 <Icon size={21} />
               </div>
+
             </div>
 
-            <h2 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
-              {stat.value}
+            <h2 className={`mt-4 text-3xl font-bold ${stat.textColor}`}>
+              {formatCurrency(stat.value)}
             </h2>
 
             <p className="mt-2 text-xs text-slate-500">
@@ -96,6 +91,7 @@ export default function FeeStats({ students = [] }) {
           </div>
         );
       })}
+
     </div>
   );
 }

@@ -412,6 +412,23 @@ export default function ParentPortal({
                 <p className="mt-1 text-sm text-blue-100">
                   {child.className}
                 </p>
+                <div className="mt-2 flex items-center gap-2 text-sm text-indigo-100">
+  <CalendarDays size={16} />
+
+  <span>
+    Joined on:{" "}
+    {student.joiningDate
+      ? new Date(
+          `${student.joiningDate}T00:00:00+05:30`
+        ).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Kolkata",
+        })
+      : "Not available"}
+  </span>
+</div>
 
                 <p className="mt-2 text-sm text-blue-100">
                   Welcome! Here&apos;s your child&apos;s

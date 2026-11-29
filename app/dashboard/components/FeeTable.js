@@ -1,77 +1,145 @@
+
 "use client";
 
 import Link from "next/link";
 
 import {
-  ArrowUpRight,
-  Plus,
   Wallet,
-  MessageCircle,
+  Plus,
   CheckCircle2,
-  AlertCircle,
+  MessageCircle,
 } from "lucide-react";
 
-import {
-  createFeeReminderLink,
-  formatCurrency,
-} from "../../../lib/supabase/whatsapp";
+const formatCurrency = (amount) =>
+  `₹${Number(amount || 0).toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  })}`;
 
-const statusStyles = {
-  paid: "bg-emerald-100 text-emerald-700",
-  partial: "bg-amber-100 text-amber-700",
-  unpaid: "bg-red-100 text-red-700",
-  not_generated: "bg-slate-100 text-slate-600",
-};
+function formatMonth(date) {
+  if (!date) return "—";
 
-const statusLabels = {
-  paid: "Paid",
-  partial: "Partial",
-  unpaid: "Unpaid",
-  not_generated: "Not Generated",
-};
+  return new Date(`${date}T00:00:00+05:30`)
+    .toLocaleDateString("en-IN", {
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Kolkata",
+    });
+}
+
+function formatDate(date) {
+  if (!date) return "—";
+
+  return new Date(`${date}T00:00:00+05:30`)
+    .toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Kolkata",
+    });
+}
+
+// WhatsApp reminder for due fees only
+function createReminder(student) {
+  let phone = String(student.parent_phone || "")
+    .replace(/\D/g, "");
+
+  if (phone.length === 11 && phone.startsWith("0")) {
+    phone = phone.slice(1);
+  }
+
+  if (phone.length === 10) {
+    phone = `91${phone}`;
+  }
+
+  if (!/^91[6-9]\d{9}$/.test(phone)) {
+    return null;
+  }
+
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+  const dueMonths = (student.pending_cycles || [])
+    .filter(
+      (fee) =>
+        fee.due_date &&
+        fee.due_date <= today &&
+        Number(fee.pending_amount) > 0
+    );
+
+  if (!dueMonths.length) return null;
+
+  const total = dueMonths.reduce(
+    (sum, fee) => sum + Number(fee.pending_amount),
+    0
+  );
+
+  const details = dueMonths
+    .map(
+      (fee) =>
+        `${formatMonth(fee.billing_month)}: ${formatCurrency(
+          fee.pending_amount
+        )}`
+    )
+    .join("\n");
+
+  const message = `Dear Parent,
+
+The following tuition fees are pending for *${student.full_name}*:
+
+${details}
+
+*Total Due: ${formatCurrency(total)}*
+
+Kindly arrange the payment.
+
+Thank you!
+Tuition Administration`;
+
+  return `https://wa.me/${phone}?text=${encodeURIComponent(
+    message
+  )}`;
+}
 
 export default function FeeTable({
   students = [],
   onRecordPayment,
-  billingMonth,
+  view = "overall",
 }) {
-  if (students.length === 0) {
+  if (!students.length) {
     return (
-      <div className="flex flex-col items-center justify-center py-16">
-        <div className="rounded-2xl bg-slate-100 p-4">
-          <Wallet className="text-slate-400" size={30} />
-        </div>
+      <div className="py-16 text-center">
+        <Wallet
+          size={32}
+          className="mx-auto text-slate-400"
+        />
 
-        <h3 className="mt-4 font-semibold text-slate-900">
+        <h3 className="mt-3 font-semibold text-slate-900">
           No students found
         </h3>
-
-        <p className="mt-1 text-sm text-slate-500">
-          Try changing your search or filter.
-        </p>
       </div>
     );
   }
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1000px] text-left">
-
-        {/* Table headings */}
+      <table className="w-full min-w-[800px] text-left">
 
         <thead className="border-b border-slate-200 bg-slate-50">
           <tr>
             {[
               "Student",
               "Monthly Fee",
-              "Collected",
-              "Pending",
-              "Status",
+              "Total Paid",
+              "Balance Fees",
               "Action",
             ].map((heading) => (
               <th
                 key={heading}
-                className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500"
+                className="whitespace-nowrap px-5 py-4 text-xs font-semibold uppercase text-slate-500"
               >
                 {heading}
               </th>
@@ -79,13 +147,22 @@ export default function FeeTable({
           </tr>
         </thead>
 
-        {/* Table records */}
-
         <tbody className="divide-y divide-slate-100">
 
           {students.map((student) => {
+            const pending = Number(
+              student.all_pending_amount || 0
+            );
 
-            const initials = (student.full_name || "Student")
+            const pendingMonths =
+              student.pending_cycles || [];
+
+            const reminderLink =
+              createReminder(student);
+
+            const initials = (
+              student.full_name || "Student"
+            )
               .split(" ")
               .filter(Boolean)
               .slice(0, 2)
@@ -93,179 +170,148 @@ export default function FeeTable({
               .join("")
               .toUpperCase();
 
-            // Check whether the student has outstanding fees.
-
-            const hasPendingFees =
-              Boolean(student.fee_charge_id) &&
-              Number(student.pending_amount) > 0;
-
-            // Generate the WhatsApp reminder link.
-
-            const reminderLink =
-              hasPendingFees && billingMonth
-                ? createFeeReminderLink(
-                    student,
-                    billingMonth
-                  )
-                : null;
-
             return (
               <tr
                 key={student.student_id}
-                className="transition hover:bg-slate-50"
+                className="align-top transition hover:bg-slate-50"
               >
 
-                {/* Student details */}
+                {/* Student name */}
 
-                <td className="px-5 py-4">
-
+                <td className="px-5 py-5">
                   <Link
                     href={`/dashboard/students/${student.student_id}`}
                     className="group flex items-center gap-3"
                   >
-
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-sm font-semibold text-blue-700">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-sm font-bold text-blue-700">
                       {initials}
                     </div>
 
                     <div>
-
-                      <p className="flex items-center gap-1 font-semibold text-slate-900 group-hover:text-blue-600">
+                      <p className="font-semibold text-slate-900 group-hover:text-blue-600">
                         {student.full_name}
-                        <ArrowUpRight size={13} />
                       </p>
 
                       <p className="mt-1 text-xs text-slate-500">
                         Standard {student.standard || "—"}
                       </p>
 
+                      {!student.is_active && (
+                        <p className="mt-1 text-xs text-red-500">
+                          Inactive
+                        </p>
+                      )}
                     </div>
-
                   </Link>
-
                 </td>
 
-                {/* Monthly fee */}
+                {/* Actual monthly fee */}
 
-                <td className="px-5 py-4 font-medium text-slate-900">
+                <td className="whitespace-nowrap px-5 py-5 font-semibold text-slate-900">
                   {formatCurrency(student.monthly_fee)}
                 </td>
 
-                {/* Collected amount */}
+                {/* Paid fees */}
 
-                <td className="px-5 py-4 font-medium text-emerald-600">
-                  {formatCurrency(student.total_paid)}
+                <td className="whitespace-nowrap px-5 py-5">
+                  <p className="font-bold text-emerald-600">
+                    {formatCurrency(student.total_paid)}
+                  </p>
+
+                  <p className="mt-1 text-xs text-slate-400">
+                    {view === "overall"
+                      ? "All months"
+                      : "Selected month"}
+                  </p>
                 </td>
 
-                {/* Pending amount */}
+                {/* Balance with month-wise details */}
 
-                <td className="px-5 py-4 font-medium text-orange-600">
-                  {student.fee_charge_id
-                    ? formatCurrency(student.pending_amount)
-                    : "—"}
-                </td>
+                <td className="px-5 py-5">
 
-                {/* Payment status */}
+                  {pending > 0 ? (
+                    <div>
+                      <p className="text-lg font-bold text-orange-600">
+                        {formatCurrency(pending)}
+                      </p>
 
-                <td className="px-5 py-4">
+                      <div className="mt-3 min-w-[180px] space-y-2">
 
-                  <span
-                    className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
-                      statusStyles[student.payment_status] ||
-                      statusStyles.not_generated
-                    }`}
-                  >
-                    {statusLabels[student.payment_status] ||
-                      "Unknown"}
-                  </span>
+                        {pendingMonths.map((fee) => (
+                          <div
+                            key={fee.fee_charge_id}
+                            className="rounded-lg bg-slate-50 px-3 py-2"
+                          >
+                            {/* <div className="flex items-center justify-between gap-4 text-xs">
+                              <span className="font-medium text-slate-600">
+                                {formatMonth(
+                                  fee.billing_month
+                                )}
+                              </span>
 
-                </td>
+                              <span className="font-semibold text-slate-900">
+                                {formatCurrency(
+                                  fee.pending_amount
+                                )}
+                              </span>
+                            </div> */}
 
-                {/* Payment and reminder actions */}
+                            <p className="mt-1 text-[11px] text-slate-400">
+                              Due: {formatDate(fee.due_date)}
+                            </p>
+                          </div>
+                        ))}
 
-                <td className="px-5 py-4">
-
-                  {student.payment_status === "paid" ? (
-
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-emerald-600">
-
+                      </div>
+                    </div>
+                  ) : student.fee_charge_id ? (
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-600">
                       <CheckCircle2 size={16} />
-
                       Fully Paid
-
                     </span>
-
-                  ) : !student.fee_charge_id ? (
-
-                    <span className="text-xs text-slate-400">
-                      Generate fees first
+                  ) : (
+                    <span className="text-sm text-slate-400">
+                      No fees generated in view
                     </span>
+                  )}
 
-                  ) : hasPendingFees ? (
+                </td>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                {/* Simple actions */}
 
-                      {/* Record Payment Button */}
+                <td className="px-5 py-5">
+
+                  {pending > 0 ? (
+                    <div className="flex flex-col items-start gap-2">
 
                       <button
                         type="button"
-                        onClick={() => onRecordPayment(student)}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600 transition hover:bg-blue-100"
+                        onClick={() =>
+                          onRecordPayment(student)
+                        }
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
                       >
-
                         <Plus size={15} />
-
                         Record Payment
-
                       </button>
 
-                      {/* WhatsApp Reminder Button */}
-
-                      {reminderLink ? (
-
+                      {reminderLink && (
                         <a
                           href={reminderLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Send fee reminder to ${student.full_name}'s parent`}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                         >
-
                           <MessageCircle size={15} />
-
-                          Send Reminder
-
+                          Remind Parent
                         </a>
-
-                      ) : (
-
-                        <span
-                          title={
-                            !billingMonth
-                              ? "Billing month is missing"
-                              : "Parent phone number is missing or invalid"
-                          }
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-500"
-                        >
-
-                          <AlertCircle size={14} />
-
-                          {!billingMonth
-                            ? "Month unavailable"
-                            : "Invalid Phone"}
-
-                        </span>
-
                       )}
 
                     </div>
-
                   ) : (
-
-                    <span className="text-xs text-slate-500">
-                      No outstanding balance
+                    <span className="text-sm text-slate-400">
+                      —
                     </span>
-
                   )}
 
                 </td>
@@ -275,7 +321,6 @@ export default function FeeTable({
           })}
 
         </tbody>
-
       </table>
     </div>
   );
