@@ -23,6 +23,19 @@ import formatCurrency from "../fees/formatCurrency";
 import styles from "../fees/fees.module.css";
 
 const supabase = createClient();
+function getTodayIST() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const get = (type) =>
+    parts.find((part) => part.type === type).value;
+
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
 
 // Convert currency to integer paise
 const toPaise = (amount) =>
@@ -99,6 +112,8 @@ export default function RecordPaymentModal({
     useState("cash");
 
   const [notes, setNotes] = useState("");
+  const [paymentDate, setPaymentDate] =
+  useState(getTodayIST);
 
   const [fetching, setFetching] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -114,6 +129,7 @@ export default function RecordPaymentModal({
     useState(null);
 
   const [reloadKey, setReloadKey] = useState(0);
+  
 
   const submitting = useRef(false);
   const dialogRef = useRef(null);
@@ -161,7 +177,11 @@ export default function RecordPaymentModal({
           if (!cancelled) {
             setPendingRequest(request);
             setPaymentMethod(request.p_payment_method);
-            setNotes(request.p_notes || "");
+setNotes(request.p_notes || "");
+
+if (request.p_payment_date) {
+  setPaymentDate(request.p_payment_date);
+}
           }
         }
 
@@ -465,11 +485,12 @@ export default function RecordPaymentModal({
 
       setPendingRequest(request);
 
-      const { data, error: rpcError } =
-        await supabase.rpc(
-          "record_multi_month_payment",
-          request
-        );
+    const rpcName = request.p_payment_date
+  ? "record_multi_month_payment_v2"
+  : "record_multi_month_payment";
+
+const { data, error: rpcError } =
+  await supabase.rpc(rpcName, request);
 
       if (rpcError) throw rpcError;
 
@@ -542,25 +563,38 @@ export default function RecordPaymentModal({
       setError("Select a valid payment method.");
       return;
     }
+    if (!paymentDate) {
+  setError("Please select the actual payment date.");
+  return;
+}
+
+if (paymentDate > getTodayIST()) {
+  setError("Payment date cannot be in the future.");
+  return;
+}
 
     const allocations = selectedMonths.map((id) => ({
       fee_charge_id: id,
       amount: toPaise(amounts[id]) / 100,
     }));
 
-    const confirmed = window.confirm(
-      `Record ${formatCurrency(totalPayment)} for ${selectedMonths.length} billing month(s)?`
-    );
-
+  const confirmed = window.confirm(
+  `Record ${formatCurrency(totalPayment)} for ${
+    selectedMonths.length
+  } billing month(s)?\n\nPayment Date: ${
+    formatDate(paymentDate)
+  }`
+);
     if (!confirmed) return;
 
-    const request = {
-      p_student_id: studentId,
-      p_allocations: allocations,
-      p_payment_method: paymentMethod,
-      p_request_id: crypto.randomUUID(),
-      p_notes: notes.trim() || null,
-    };
+   const request = {
+  p_student_id: studentId,
+  p_allocations: allocations,
+  p_payment_method: paymentMethod,
+  p_request_id: crypto.randomUUID(),
+  p_payment_date: paymentDate,
+  p_notes: notes.trim() || null,
+};
 
     await executePayment(request);
   }
@@ -1007,11 +1041,18 @@ Shaikh Nazia`;
                 )}
               </p>
 
-              <p className="mt-2 text-sm text-amber-700">
-                {pendingRequest.p_allocations.length} billing
-                month(s)
-              </p>
-
+             <p className="mt-2 text-sm text-amber-700">
+  {pendingRequest.p_allocations.length} billing
+  month(s)
+</p>
+<p className="mt-2 text-sm text-amber-700">
+  Payment Date:{" "}
+  <strong>
+    {pendingRequest.p_payment_date
+      ? formatDate(pendingRequest.p_payment_date)
+      : "Original payment request"}
+  </strong>
+</p>
             </div>
 
             {error && (
@@ -1509,6 +1550,68 @@ Shaikh Nazia`;
 
                 </div>
 
+{/* Actual payment date */}
+
+<div>
+  <label
+    htmlFor="actual-payment-date"
+    className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"
+  >
+    <CalendarDays
+      size={18}
+      className="text-blue-600"
+    />
+    Actual Payment Date
+    <span className="text-red-500">*</span>
+  </label>
+
+  <input
+    id="actual-payment-date"
+    type="date"
+    required
+    max={getTodayIST()}
+    value={paymentDate}
+    disabled={formLocked}
+    onChange={(event) => {
+      setPaymentDate(event.target.value);
+      setError("");
+    }}
+    className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
+  />
+
+  <p className="mt-2 text-xs text-slate-500">
+    Select the date on which the parent actually paid
+    the fees, even if you are recording it today.
+  </p>
+
+  {paymentDate && paymentDate < getTodayIST() && (
+    <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs text-amber-700">
+      <Clock size={16} className="shrink-0" />
+
+      <p>
+        This payment will be recorded for{" "}
+        <strong>{formatDate(paymentDate)}</strong>{" "}
+        instead of today's date.
+      </p>
+    </div>
+  )}
+
+  {paymentDate && (
+    <button
+      type="button"
+      disabled={formLocked}
+      onClick={() => {
+        setPaymentDate(getTodayIST());
+        setError("");
+      }}
+      className="mt-2 text-xs font-semibold text-blue-600 hover:underline"
+    >
+      Use today's date
+    </button>
+  )}
+</div>
+
+
                 {/* Payment method */}
 
                 <div>
@@ -1594,10 +1697,18 @@ Shaikh Nazia`;
 
                 {/* Final payment summary */}
 
-                <div className="space-y-3 rounded-2xl bg-slate-50 p-5">
+                {/* <div className="space-y-3 rounded-2xl bg-slate-50 p-5">
 
                   <div className="flex justify-between text-sm">
+<div className="flex justify-between text-sm">
+  <span className="text-slate-500">
+    Payment Date
+  </span>
 
+  <span className="font-semibold text-slate-900">
+    {formatDate(paymentDate)}
+  </span>
+</div>
                     <span className="text-slate-500">
                       Selected Months
                     </span>
@@ -1648,12 +1759,82 @@ Shaikh Nazia`;
 
                   </div>
 
-                </div>
+                </div> */}
+
+{/* Final payment summary */}
+
+<div className="space-y-3 rounded-2xl bg-slate-50 p-5">
+
+  {/* Actual payment date */}
+  <div className="flex justify-between text-sm">
+    <span className="text-slate-500">
+      Payment Date
+    </span>
+
+    <span className="font-semibold text-slate-900">
+      {formatDate(paymentDate)}
+    </span>
+  </div>
+
+  {/* Selected months */}
+  <div className="flex justify-between text-sm">
+    <span className="text-slate-500">
+      Selected Months
+    </span>
+
+    <span className="font-semibold">
+      {selectedMonths.length}
+    </span>
+  </div>
+
+  {/* Total payment */}
+  <div className="flex items-center justify-between">
+    <span className="font-semibold text-slate-700">
+      Total Payment
+    </span>
+
+    <span className="text-2xl font-bold text-emerald-600">
+      {formatCurrency(totalPayment)}
+    </span>
+  </div>
+
+  {/* Remaining balances */}
+  <div className="space-y-3 border-t border-slate-200 pt-3 text-sm">
+
+    <div className="flex justify-between">
+      <span className="text-slate-500">
+        Remaining Due
+      </span>
+
+      <span className="font-bold text-red-600">
+        {formatCurrency(remainingDue)}
+      </span>
+    </div>
+
+    <div className="flex justify-between">
+      <span className="text-slate-500">
+        Remaining Outstanding
+      </span>
+
+      <span className="font-bold text-orange-600">
+        {formatCurrency(remainingAmount)}
+      </span>
+    </div>
+
+  </div>
+
+</div>
+
 
                 <div className="sticky bottom-0 z-10 -mx-4 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6">
                   <button
                     type="submit"
-                    disabled={formLocked || !isValidPayment}
+                   disabled={
+  formLocked ||
+  !isValidPayment ||
+  !paymentDate ||
+  paymentDate > getTodayIST()
+}
                     className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {loading ? (
