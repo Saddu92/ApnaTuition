@@ -103,7 +103,7 @@ export default function RecordPaymentModal({
   const [fetching, setFetching] = useState(true);
   const [loading, setLoading] = useState(false);
 
-  const [error, setError] = useState("");
+  const [error, setErrorMessage] = useState("");
   const [fetchError, setFetchError] = useState("");
   const [toast, setToast] = useState(null);
 
@@ -117,6 +117,11 @@ export default function RecordPaymentModal({
 
   const submitting = useRef(false);
   const dialogRef = useRef(null);
+
+  function setError(message) {
+    setErrorMessage(message);
+    setToast(message ? { message, failed: true } : null);
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -1644,26 +1649,6 @@ Tuition Administration`;
                   </div>
 
                 </div>
-
-                {/* Error message */}
-
-                {error && (
-
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700"
-                  >
-
-                    <AlertCircle
-                      size={18}
-                      className="mt-0.5 shrink-0"
-                    />
-
-                    {error}
-
-                  </div>
-
-                )}
 
                 <div className="sticky bottom-0 z-10 -mx-4 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6">
                   <button

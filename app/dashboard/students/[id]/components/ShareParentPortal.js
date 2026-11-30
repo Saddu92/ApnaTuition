@@ -7,7 +7,6 @@ import { useState, useRef } from "react";
 import {
   MessageCircle,
   Loader2,
-  AlertCircle,
 } from "lucide-react";
 
 import { createClient } from "../../../../../lib/supabase/client";
@@ -19,7 +18,7 @@ import {
 
 export default function ShareParentPortal({ student }) {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useFeedbackState(true);
+  const [, setError] = useFeedbackState(true);
   const notify = useToast();
   const [fallbackLink, setFallbackLink] = useState("");
 
@@ -207,20 +206,6 @@ Thank you for your cooperation.
           : "Share Parent Portal"}
 
       </button>
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-600"
-        >
-          <AlertCircle
-            size={16}
-            className="shrink-0"
-          />
-
-          <span>{error}</span>
-        </div>
-      )}
 
       {fallbackLink && (
         <a

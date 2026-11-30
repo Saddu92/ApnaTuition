@@ -184,13 +184,13 @@ export default async function StudentProfilePage({ params }) {
 
       {/* ================= STUDENT PROFILE BANNER ================= */}
 
-      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 p-6 text-white shadow-lg sm:p-9">
+      <section className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-100 via-white to-green-50 p-6 text-slate-800 shadow-sm sm:p-9">
 
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
 
           {/* Student initials */}
 
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/15 text-3xl font-bold">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-emerald-100 bg-white text-3xl font-bold text-emerald-700 shadow-sm">
 
             {student.full_name
               ?.trim()
@@ -205,7 +205,7 @@ export default async function StudentProfilePage({ params }) {
 
           <div className="min-w-0 flex-1">
 
-            <p className="text-sm font-medium text-indigo-100">
+            <p className="text-sm font-medium text-emerald-800">
               Student Profile
             </p>
 
@@ -213,11 +213,11 @@ export default async function StudentProfilePage({ params }) {
               {student.full_name}
             </h1>
 
-            <p className="mt-2 text-sm text-indigo-100">
+            <p className="mt-2 text-sm text-slate-600">
               {student.standard || "Standard not set"}
             </p>
 
-            <p className="mt-1 break-all text-xs text-indigo-200">
+            <p className="mt-1 break-all text-xs text-slate-500">
               Student ID: {student.id}
             </p>
 
@@ -227,7 +227,7 @@ export default async function StudentProfilePage({ params }) {
 
           <Link
             href={`/dashboard/students/${student.id}/edit`}
-            className="inline-flex items-center justify-center rounded-xl bg-white px-4 py-3 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50"
+            className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
           >
             Edit Student
           </Link>
@@ -237,8 +237,8 @@ export default async function StudentProfilePage({ params }) {
           <span
             className={`w-fit rounded-full px-4 py-2 text-sm font-semibold ${
               student.is_active
-                ? "bg-emerald-400/20 text-emerald-50"
-                : "bg-white/15 text-white"
+                ? "bg-emerald-100 text-emerald-800"
+                : "bg-slate-100 text-slate-700"
             }`}
           >
             {student.is_active

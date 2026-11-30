@@ -19,7 +19,7 @@ export default function FeeStats({ students, view }) {
   ];
 
   return (
-    <section aria-label="Fee summary" className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+    <section aria-label="Fee summary" className="overflow-hidden rounded-3xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 shadow-sm">
       <dl className="grid divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {stats.map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="flex items-center gap-3 px-4 py-3 sm:p-5">

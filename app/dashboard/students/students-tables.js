@@ -17,8 +17,6 @@ import {
   RotateCcw,
   UserMinus,
   Loader2,
-  AlertCircle,
-  CheckCircle2,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
@@ -49,8 +47,8 @@ export default function StudentsTable({ students = [] }) {
   const [standard, setStandard] = useState("all");
 
   const [processingId, setProcessingId] = useState(null);
-  const [error, setError] = useFeedbackState(true);
-  const [success, setSuccess] = useFeedbackState();
+  const [, setError] = useFeedbackState(true);
+  const [, setSuccess] = useFeedbackState();
 
   const submitting = useRef(false);
 
@@ -262,37 +260,13 @@ export default function StudentsTable({ students = [] }) {
 
         <Link
           href="/dashboard/students/new"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:-translate-y-0.5 hover:shadow-lg"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-green-500 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-200 transition hover:-translate-y-0.5 hover:shadow-lg"
         >
           <Plus size={18} />
           Add Student
         </Link>
 
       </div>
-
-      {/* ================= SUCCESS MESSAGE ================= */}
-
-      {success && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
-        >
-          <CheckCircle2 size={20} />
-          {success}
-        </div>
-      )}
-
-      {/* ================= ERROR MESSAGE ================= */}
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-        >
-          <AlertCircle size={20} />
-          {error}
-        </div>
-      )}
 
       {/* ================= SUMMARY CARDS ================= */}
 
@@ -508,7 +482,7 @@ export default function StudentsTable({ students = [] }) {
 
                       <div className="flex items-center gap-3">
 
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 font-bold text-indigo-700">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-50 to-green-100 font-bold text-emerald-700">
 
                           {student.full_name
                             ?.charAt(0)

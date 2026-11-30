@@ -21,7 +21,7 @@ export default function EditStudentPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useFeedbackState(true);
-  const [success, setSuccess] = useFeedbackState();
+  const [, setSuccess] = useFeedbackState();
 
   const [form, setForm] = useState({
   full_name: "",
@@ -314,18 +314,6 @@ export default function EditStudentPage() {
             </span>
           </span>
         </label>
-
-        {error && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            {error}
-          </p>
-        )}
-
-        {success && (
-          <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">
-            {success}
-          </p>
-        )}
 
         <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
           <Link

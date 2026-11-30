@@ -24,7 +24,7 @@ export default function BookLoader({
       </div>
 
       <h2 className="mt-8 text-2xl font-bold tracking-tight text-slate-900">
-        Tuition<span className="text-blue-600">Pro</span>
+        Tuition<span className="text-emerald-600">Pro</span>
       </h2>
 
       <p className="mt-2 animate-pulse text-sm text-slate-500">

@@ -226,17 +226,17 @@ Thank you for your cooperation.
 
         {/* Header */}
 
-        <section className="rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 p-7 text-white shadow-lg sm:p-9">
+        <section className="rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-100 via-white to-green-50 p-7 text-slate-800 shadow-sm sm:p-9">
 
           <div className="flex items-center gap-4">
 
-            <div className="rounded-2xl bg-white/15 p-4">
+            <div className="rounded-2xl bg-white p-4 text-emerald-700 shadow-sm">
               <QrCode size={30} />
             </div>
 
             <div>
 
-              <p className="text-sm text-indigo-100">
+              <p className="text-sm text-emerald-800">
                 Private Parent Access
               </p>
 
@@ -248,7 +248,7 @@ Thank you for your cooperation.
 
           </div>
 
-          <p className="mt-5 max-w-xl text-sm leading-6 text-indigo-100">
+          <p className="mt-5 max-w-xl text-sm leading-6 text-slate-600">
             Share a secure private link with the student's
             parent to access attendance, fees, notices
             and available academic records.
@@ -384,14 +384,9 @@ Thank you for your cooperation.
 
           {/* Error message */}
 
-          {error && (
+          {error && !student && !studentLoading && (
 
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-
-              <AlertCircle
-                size={20}
-                className="shrink-0"
-              />
 
               {error}
 

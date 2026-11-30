@@ -34,8 +34,8 @@ export default function AttendancePage() {
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [loadingAttendance, setLoadingAttendance] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useFeedbackState(true);
-  const [message, setMessage] = useFeedbackState();
+  const [, setError] = useFeedbackState(true);
+  const [, setMessage] = useFeedbackState();
 
   // Load all active students.
   useEffect(() => {
@@ -269,23 +269,6 @@ export default function AttendancePage() {
           </p>
         </div>
       </div>
-
-      {/* Success and error messages */}
-      {error && (
-        <div
-          className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
-        >
-          {error}
-        </div>
-      )}
-
-      {message && (
-        <div
-          className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
-        >
-          {message}
-        </div>
-      )}
 
       {/* Student attendance list */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

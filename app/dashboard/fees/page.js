@@ -119,14 +119,14 @@ export default function FeesPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 pb-6 text-slate-900 sm:space-y-6">
-      <header className="rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-indigo-800 p-5 text-white shadow-lg shadow-indigo-950/15 sm:p-8">
+      <header className="rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-100 via-white to-green-50 p-5 text-slate-800 shadow-sm sm:p-8">
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
-            <span className="mb-4 inline-flex rounded-2xl bg-white/10 p-3 text-indigo-200"><Wallet size={23} /></span>
+            <span className="mb-4 inline-flex rounded-2xl bg-white p-3 text-emerald-700 shadow-sm"><Wallet size={23} /></span>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Fee management</h1>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-indigo-100 sm:text-base">Track tuition balances, record payments, and remind parents about due fees.</p>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-600 sm:text-base">Track tuition balances, record payments, and remind parents about due fees.</p>
           </div>
-          <button type="button" onClick={() => refreshFees({ notify: true })} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold ring-1 ring-inset ring-white/25 transition hover:bg-white/20 disabled:opacity-60">
+          <button type="button" onClick={() => refreshFees({ notify: true })} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:opacity-60">
             <RefreshCw size={16} className={loading ? "motion-safe:animate-spin" : ""} />
             {loading ? "Refreshing…" : "Refresh fees"}
           </button>
@@ -160,7 +160,7 @@ export default function FeesPage() {
       {students ? (
         <>
           <FeeStats students={students} view={view} />
-          <section aria-labelledby="fee-records-title" className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <section aria-labelledby="fee-records-title" className="overflow-hidden rounded-3xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 shadow-sm">
             <div className="space-y-4 border-b border-slate-200 p-4 sm:p-6">
               <div>
                 <h2 id="fee-records-title" className="text-xl font-bold tracking-tight">Student fee records</h2>

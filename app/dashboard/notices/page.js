@@ -14,7 +14,6 @@ import {
   Search,
   RefreshCw,
   Loader2,
-  AlertCircle,
   CalendarX,
 } from "lucide-react";
 
@@ -63,7 +62,7 @@ export default function NoticesPage() {
 
   const [error, setError] = useFeedbackState(true);
 
-  const [success, setSuccess] = useFeedbackState();
+  const [, setSuccess] = useFeedbackState();
   const notify = useToast();
 
   const [busy, setBusy] = useState(false);
@@ -304,14 +303,14 @@ async function handleNoticeSuccess(
       title: "Total Notices",
       value: totalNotices,
       icon: Megaphone,
-      gradient: "from-blue-50 to-sky-100",
+      gradient: "from-emerald-50 to-white",
       iconStyle: "bg-blue-100 text-blue-600",
     },
     {
       title: "Published",
       value: publishedNotices,
       icon: CheckCircle2,
-      gradient: "from-emerald-50 to-teal-100",
+      gradient: "from-green-50 to-white",
       iconStyle: "bg-emerald-100 text-emerald-600",
     },
     {
@@ -438,36 +437,6 @@ async function handleNoticeSuccess(
         </div>
 
       </header>
-
-      {/* Error message */}
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-        >
-
-          <AlertCircle size={20} />
-
-          {error}
-
-        </div>
-      )}
-
-      {/* Success message */}
-
-      {success && (
-        <div
-          role="status"
-          className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
-        >
-
-          <CheckCircle2 size={20} />
-
-          {success}
-
-        </div>
-      )}
 
       {/* Statistics cards */}
 

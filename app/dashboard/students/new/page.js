@@ -13,7 +13,7 @@ export default function AddStudentPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useFeedbackState(true);
+  const [, setError] = useFeedbackState(true);
   const notify = useToast();
 
   const [form, setForm] = useState({
@@ -146,15 +146,6 @@ const { error: insertError } = await supabase
               </p>
             </div>
           </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-            >
-              {error}
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             <div>

@@ -15,7 +15,6 @@ import {
   Send,
   FileText,
   Loader2,
-  AlertCircle,
   Pencil,
 } from "lucide-react";
 
@@ -95,11 +94,9 @@ export default function NoticeModal({
 
   const [saveMode, setSaveMode] = useState(null);
 
-  const [error, setErrorMessage] = useState("");
   const [toast, setToast] = useState(null);
 
   function setError(message) {
-    setErrorMessage(message);
     setToast(message ? { message, failed: true } : null);
   }
 
@@ -353,24 +350,6 @@ export default function NoticeModal({
         {/* ================= FORM BODY ================= */}
 
         <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
-
-          {/* Error message */}
-
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-            >
-
-              <AlertCircle
-                size={20}
-                className="shrink-0"
-              />
-
-              <p>{error}</p>
-
-            </div>
-          )}
 
           {/* Notice title */}
 

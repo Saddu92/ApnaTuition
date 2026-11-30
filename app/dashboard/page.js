@@ -82,11 +82,11 @@ function getInitials(name) {
 }
 
 const studentColors = [
-  "from-blue-400 to-indigo-500",
-  "from-pink-400 to-rose-500",
-  "from-teal-400 to-emerald-500",
-  "from-violet-400 to-purple-500",
-  "from-orange-400 to-amber-500",
+  "from-emerald-300 to-emerald-500",
+  "from-green-300 to-green-500",
+  "from-emerald-200 to-emerald-400",
+  "from-green-400 to-emerald-600",
+  "from-emerald-300 to-green-500",
 ];
 
 // ================= SECTION TITLE =================
@@ -190,6 +190,18 @@ function AttendanceChart({
     );
   }
 
+  const totalPresent = chartData.reduce(
+    (total, day) => total + day.present,
+    0
+  );
+  const totalMarked = chartData.reduce(
+    (total, day) =>
+      total + day.present + day.absent + day.late + day.leave,
+    0
+  );
+  const averagePresentRate = totalMarked
+    ? Math.round((totalPresent / totalMarked) * 100)
+    : 0;
   const highestCount = Math.max(
     1,
     ...chartData.map((day) =>
@@ -243,29 +255,41 @@ function AttendanceChart({
 
   const labelStep = Math.max(
     1,
-    Math.ceil(chartData.length / 5)
+    Math.ceil(chartData.length / 6)
   );
 
   return (
     <div className="w-full">
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
+        {[
+          { label: "Recorded days", value: chartData.length },
+          { label: "Present marks", value: totalPresent },
+          { label: "Present rate", value: `${averagePresentRate}%` },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-xl border border-emerald-100/80 bg-white/80 px-3 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:text-xs">{stat.label}</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-slate-800 sm:text-xl">{stat.value}</p>
+          </div>
+        ))}
+      </div>
 
-        <div className="flex items-center gap-4 text-xs font-medium text-slate-500">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-slate-600">
 
           <span className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-100" />
             Present
           </span>
 
           <span className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-violet-400" />
+            <span className="h-2.5 w-2.5 rounded-full bg-slate-400 ring-4 ring-slate-100" />
             Absent
           </span>
 
         </div>
 
-        <span className="rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
+        <span className="rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
           {monthLabel}
         </span>
 
@@ -274,7 +298,7 @@ function AttendanceChart({
       <svg
         viewBox="0 0 640 230"
         className="w-full overflow-visible"
-        role="img"
+        role="group"
         aria-label={`Recorded attendance for ${monthLabel}`}
       >
 
@@ -292,7 +316,7 @@ function AttendanceChart({
                 y1={y}
                 x2="618"
                 y2={y}
-                stroke="#e2e8f0"
+                stroke="#e5e7eb"
                 strokeDasharray="4 5"
               />
 
@@ -301,7 +325,7 @@ function AttendanceChart({
                 y={y + 4}
                 textAnchor="end"
                 fontSize="11"
-                fill="#94a3b8"
+                fill="#9ca3af"
               >
                 {value}
               </text>
@@ -322,14 +346,14 @@ function AttendanceChart({
             >
               <stop
                 offset="0%"
-                stopColor="#60a5fa"
-                stopOpacity="0.3"
+                stopColor="#10b981"
+                stopOpacity="0.24"
               />
 
               <stop
                 offset="100%"
-                stopColor="#60a5fa"
-                stopOpacity="0.02"
+                stopColor="#10b981"
+                stopOpacity="0.01"
               />
             </linearGradient>
           </defs>
@@ -344,8 +368,8 @@ function AttendanceChart({
           <polyline
             points={presentPoints}
             fill="none"
-            stroke="#3b82f6"
-            strokeWidth="3"
+            stroke="#059669"
+            strokeWidth="3.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -355,13 +379,20 @@ function AttendanceChart({
           <polyline
             points={absentPoints}
             fill="none"
-            stroke="#a78bfa"
+            stroke="#9ca3af"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Actual attendance data points */}
+          <line
+            x1="0"
+            y1={chartHeight}
+            x2={chartWidth}
+            y2={chartHeight}
+            stroke="#d1d5db"
+            strokeWidth="1"
+          />
 
           {chartData.map((day, index) => (
             <g key={day.date}>
@@ -369,23 +400,29 @@ function AttendanceChart({
               <circle
                 cx={getX(index)}
                 cy={getY(day.present)}
-                r="3.5"
+                r="5"
                 fill="white"
-                stroke="#3b82f6"
-                strokeWidth="2"
+                stroke="#059669"
+                strokeWidth="2.5"
+                role="img"
+                tabIndex={0}
+                aria-label={`${formatDate(day.date)}: ${day.present} present, ${day.absent} absent, ${day.late} late, ${day.leave} on leave`}
               >
                 <title>
-                  {formatDate(day.date)}: {day.present} present
+                  {formatDate(day.date)}: {day.present} present, {day.absent} absent, {day.late} late, {day.leave} on leave
                 </title>
               </circle>
 
               <circle
                 cx={getX(index)}
                 cy={getY(day.absent)}
-                r="3"
+                r="4"
                 fill="white"
-                stroke="#a78bfa"
-                strokeWidth="2"
+                stroke="#9ca3af"
+                strokeWidth="2.5"
+                role="img"
+                tabIndex={0}
+                aria-label={`${formatDate(day.date)}: ${day.absent} absent`}
               >
                 <title>
                   {formatDate(day.date)}: {day.absent} absent
@@ -400,8 +437,7 @@ function AttendanceChart({
         {/* Date labels */}
 
         {chartData.map((day, index) => {
-
-          if (index % labelStep !== 0) {
+          if (index % labelStep !== 0 && index !== chartData.length - 1) {
             return null;
           }
 
@@ -411,18 +447,23 @@ function AttendanceChart({
               x={38 + getX(index)}
               y="218"
               textAnchor="middle"
-              fontSize="11"
-              fill="#94a3b8"
+              fontSize="10"
+              fontWeight="500"
+              fill="#6b7280"
             >
-              {day.date.slice(8, 10)}
+              {new Date(`${day.date}T00:00:00+05:30`).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                timeZone: "Asia/Kolkata",
+              })}
             </text>
           );
         })}
 
       </svg>
 
-      <p className="mt-2 text-center text-xs text-slate-400">
-        Only recorded attendance dates are displayed.
+      <p className="mt-2 text-center text-xs text-slate-500">
+        Each point represents a recorded attendance date. Focus a point to inspect its breakdown.
       </p>
 
     </div>
@@ -441,12 +482,12 @@ function QuickAction({
   return (
     <Link
       href={href}
-      className={`group flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r ${gradient} p-4 text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}
+      className={`group flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-gradient-to-r ${gradient} p-4 text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}
     >
 
       <div className="flex items-center gap-3">
 
-        <div className="rounded-xl bg-white/20 p-2.5">
+        <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700">
           <Icon size={21} />
         </div>
 
@@ -455,14 +496,14 @@ function QuickAction({
             {title}
           </p>
 
-          <p className="mt-1 text-xs text-white/80">
+          <p className="mt-1 text-xs text-slate-500">
             {description}
           </p>
         </div>
 
       </div>
 
-      <ArrowUpRight size={18} />
+      <ArrowUpRight size={18} className="text-emerald-700 transition-transform group-hover:translate-x-0.5" />
 
     </Link>
   );
@@ -760,7 +801,7 @@ export default async function Dashboard() {
       value: students.length,
       note: `${activeStudents.length} active students`,
       icon: Users,
-      gradient: "from-blue-50 to-sky-100/70",
+      gradient: "from-emerald-50 to-white",
       iconStyle: "bg-blue-100 text-blue-600",
       href: "/dashboard/students",
     },
@@ -769,7 +810,7 @@ export default async function Dashboard() {
       value: presentToday,
       note: `${absentToday} absent · ${lateToday} late`,
       icon: CalendarCheck,
-      gradient: "from-emerald-50 to-teal-100/70",
+      gradient: "from-green-50 to-white",
       iconStyle: "bg-emerald-100 text-emerald-600",
       href: "/dashboard/attendance",
     },
@@ -778,7 +819,7 @@ export default async function Dashboard() {
       value: money(totalCollected),
       note: monthLabel,
       icon: IndianRupee,
-      gradient: "from-violet-50 to-purple-100/70",
+      gradient: "from-white to-emerald-50",
       iconStyle: "bg-violet-100 text-violet-600",
       href: "/dashboard/fees",
     },
@@ -787,7 +828,7 @@ export default async function Dashboard() {
       value: money(totalPending),
       note: `${pendingStudents.length} students pending`,
       icon: Wallet,
-      gradient: "from-orange-50 to-amber-100/70",
+      gradient: "from-emerald-50 to-white",
       iconStyle: "bg-orange-100 text-orange-600",
       href: "/dashboard/fees",
     },
@@ -812,33 +853,33 @@ export default async function Dashboard() {
 
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* <div className="flex items-center gap-3">
 
           <span className="rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
             Database connected
           </span>
 
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-violet-500 font-bold text-white shadow-lg shadow-blue-200">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 font-bold text-white shadow-md shadow-emerald-200">
             A
           </div>
 
-        </div>
+        </div> */}
 
       </header>
 
       {/* ================= WELCOME BANNER ================= */}
 
-      <section className="relative isolate overflow-hidden rounded-[28px] border border-white/80 bg-gradient-to-r from-blue-200 via-indigo-200 to-violet-200 p-6 shadow-sm sm:p-8 lg:p-9">
+      <section className="relative isolate overflow-hidden rounded-[28px] border border-emerald-100 bg-gradient-to-r from-emerald-100 via-white to-green-50 p-6 shadow-sm sm:p-8 lg:p-9">
 
         <div className="absolute -right-10 -top-24 -z-10 h-64 w-64 rounded-full bg-white/40 blur-3xl" />
 
-        <div className="absolute -bottom-24 right-1/3 -z-10 h-48 w-48 rounded-full bg-violet-300/40 blur-3xl" />
+        <div className="absolute -bottom-24 right-1/3 -z-10 h-48 w-48 rounded-full bg-emerald-200/40 blur-3xl" />
 
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
 
           <div className="max-w-2xl">
 
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/50 px-3 py-1.5 text-xs font-semibold text-indigo-700">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/70 px-3 py-1.5 text-xs font-semibold text-emerald-800">
 
               <Sparkles size={14} />
 
@@ -871,7 +912,7 @@ export default async function Dashboard() {
 
               <Link
                 href="/dashboard/attendance"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/80 bg-white/60 px-4 py-3 text-sm font-semibold text-indigo-900 transition hover:bg-white"
+                className="inline-flex items-center gap-2 rounded-xl border border-emerald-100 bg-white/80 px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-white"
               >
 
                 <CalendarCheck size={17} />
@@ -888,12 +929,12 @@ export default async function Dashboard() {
 
             <div className="relative flex h-36 w-36 items-center justify-center rounded-[32px] border border-white/70 bg-white/40 shadow-inner backdrop-blur-sm lg:h-44 lg:w-44">
 
-              <div className="absolute inset-3 rounded-[26px] bg-gradient-to-br from-white/70 to-blue-100/50" />
+              <div className="absolute inset-3 rounded-[26px] bg-gradient-to-br from-white/90 to-emerald-100/50" />
 
               <GraduationCap
                 size={94}
                 strokeWidth={1.3}
-                className="relative text-indigo-600 drop-shadow-md"
+                className="relative text-emerald-700 drop-shadow-md"
               />
 
               <div className="absolute -right-2 top-2 rounded-xl bg-white p-2 text-emerald-500 shadow-md">
@@ -968,7 +1009,7 @@ export default async function Dashboard() {
 
       {/* ================= ATTENDANCE STATUS ================= */}
 
-      <section className="rounded-2xl border border-white bg-white/90 p-5 shadow-sm">
+      <section className="rounded-2xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 p-5 shadow-sm">
 
         <SectionTitle
           icon={CalendarCheck}
@@ -1045,7 +1086,7 @@ export default async function Dashboard() {
 
       <section className="grid gap-6 xl:grid-cols-[1.65fr_1fr]">
 
-        <div className="min-w-0 rounded-2xl border border-white bg-white/90 p-5 shadow-sm sm:p-6">
+        <div className="min-w-0 rounded-2xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 p-5 shadow-sm sm:p-6">
 
           <SectionTitle
             icon={ChartNoAxesCombined}
@@ -1059,7 +1100,7 @@ export default async function Dashboard() {
 
         </div>
 
-        <div className="rounded-2xl border border-white bg-white/90 p-5 shadow-sm sm:p-6">
+        <div className="rounded-2xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 p-5 shadow-sm sm:p-6">
 
           <SectionTitle
             icon={Zap}
@@ -1073,7 +1114,7 @@ export default async function Dashboard() {
               icon={UserPlus}
               title="Add New Student"
               description="Register a student"
-              gradient="from-blue-600 to-blue-500"
+              gradient="from-emerald-50 to-white"
             />
 
             <QuickAction
@@ -1081,7 +1122,7 @@ export default async function Dashboard() {
               icon={CalendarCheck}
               title="Mark Attendance"
               description="Record today's class"
-              gradient="from-emerald-500 to-teal-500"
+              gradient="from-green-50 to-white"
             />
 
             <QuickAction
@@ -1089,7 +1130,7 @@ export default async function Dashboard() {
               icon={Receipt}
               title="Record Fee Payment"
               description="Track a collection"
-              gradient="from-violet-600 to-purple-500"
+              gradient="from-white to-emerald-50"
             />
 
             <QuickAction
@@ -1097,7 +1138,7 @@ export default async function Dashboard() {
               icon={Users}
               title="Manage Students"
               description="View student profiles"
-              gradient="from-orange-400 to-amber-500"
+              gradient="from-emerald-50 to-green-50"
             />
 
           </div>
@@ -1108,7 +1149,7 @@ export default async function Dashboard() {
 
       {/* ================= MONTHLY FEE COLLECTION ================= */}
 
-      <section className="rounded-2xl border border-white bg-white/90 p-5 shadow-sm sm:p-6">
+      <section className="rounded-2xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 p-5 shadow-sm sm:p-6">
 
         <SectionTitle
           icon={Wallet}
@@ -1237,7 +1278,7 @@ export default async function Dashboard() {
 
         {/* Recent students */}
 
-        <div className="min-w-0 rounded-2xl border border-white bg-white/90 p-5 shadow-sm sm:p-6">
+        <div className="min-w-0 rounded-2xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 p-5 shadow-sm sm:p-6">
 
           <SectionTitle
             icon={Users}
@@ -1375,7 +1416,7 @@ export default async function Dashboard() {
 
         {/* Pending fee follow-ups */}
 
-        <div className="rounded-2xl border border-white bg-white/90 p-5 shadow-sm sm:p-6">
+        <div className="rounded-2xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 p-5 shadow-sm sm:p-6">
 
           <SectionTitle
             icon={CalendarDays}
@@ -1464,7 +1505,7 @@ export default async function Dashboard() {
 
       {/* ================= RECENT PAYMENTS ================= */}
 
-      <section className="rounded-2xl border border-white bg-white/90 p-5 shadow-sm sm:p-6">
+      <section className="rounded-2xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 p-5 shadow-sm sm:p-6">
 
         <SectionTitle
           icon={CreditCard}
@@ -1555,13 +1596,13 @@ export default async function Dashboard() {
 
       {/* ================= ENCOURAGEMENT CARD ================= */}
 
-      <section className="relative overflow-hidden rounded-2xl border border-violet-100 bg-gradient-to-r from-violet-100 via-blue-50 to-sky-100 p-6 sm:p-8">
+      <section className="relative overflow-hidden rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 via-white to-green-50 p-6 sm:p-8">
 
-        <div className="absolute -right-10 -top-16 h-44 w-44 rounded-full bg-violet-200/50 blur-2xl" />
+        <div className="absolute -right-10 -top-16 h-44 w-44 rounded-full bg-emerald-200/40 blur-2xl" />
 
         <div className="relative flex items-start gap-4">
 
-          <div className="rounded-2xl bg-white p-3 text-violet-600 shadow-sm">
+          <div className="rounded-2xl bg-white p-3 text-emerald-700 shadow-sm">
 
             <GraduationCap size={29} />
 
@@ -1584,19 +1625,6 @@ export default async function Dashboard() {
         </div>
 
       </section>
-
-      {/* ================= FOOTER ================= */}
-
-      <footer className="flex flex-col items-center justify-between gap-2 border-t border-indigo-100/80 pt-5 text-xs text-slate-400 sm:flex-row">
-
-        <p>TuitionPro · Learn, Practice, Grow</p>
-
-        <p className="flex items-center gap-1.5">
-          Made for better learning
-          <GraduationCap size={14} />
-        </p>
-
-      </footer>
 
     </div>
   );

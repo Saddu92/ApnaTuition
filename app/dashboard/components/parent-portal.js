@@ -22,7 +22,7 @@ const money = (amount) =>
 function Panel({ children, className = "" }) {
   return (
     <section
-      className={`rounded-3xl border border-white bg-white/90 p-5 shadow-sm sm:p-6 ${className}`}
+      className={`rounded-3xl border border-emerald-100/70 bg-gradient-to-br from-white via-white to-emerald-50/60 p-5 shadow-sm sm:p-6 ${className}`}
     >
       {children}
     </section>
@@ -344,7 +344,7 @@ export default function ParentPortal({
     : 0;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-[#eef2ff] via-[#f8faff] to-[#ecfeff] text-slate-800">
+    <main className="min-h-screen bg-gradient-to-br from-[#f7faf7] via-white to-[#eef8f0] text-slate-800">
 
       {/* Parent-facing header */}
 
@@ -352,7 +352,7 @@ export default function ParentPortal({
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
 
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-violet-500 text-white shadow-md shadow-blue-200">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-200">
               <GraduationCap size={25} />
             </div>
 
@@ -367,10 +367,13 @@ export default function ParentPortal({
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 size={14} />
-            Parent view
-          </span>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+              <CheckCircle2 size={14} />
+              Parent view
+            </span>
+            <span className="text-[10px] font-medium tracking-wide text-slate-400">Made by MS</span>
+          </div>
 
         </div>
       </header>
@@ -379,11 +382,11 @@ export default function ParentPortal({
 
         {/* Child profile banner */}
 
-        <section className="relative isolate overflow-hidden rounded-[30px] bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 p-6 text-white shadow-xl shadow-indigo-200/60 sm:p-8">
+        <section className="relative isolate overflow-hidden rounded-[30px] border border-emerald-100 bg-gradient-to-r from-emerald-100 via-white to-green-50 p-6 text-slate-800 shadow-sm sm:p-8">
 
           <div className="absolute -right-12 -top-16 -z-10 h-60 w-60 rounded-full bg-white/10 blur-3xl" />
 
-          <div className="absolute -bottom-20 right-1/3 -z-10 h-48 w-48 rounded-full bg-cyan-300/20 blur-3xl" />
+          <div className="absolute -bottom-20 right-1/3 -z-10 h-48 w-48 rounded-full bg-emerald-200/40 blur-3xl" />
 
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
 
@@ -391,7 +394,7 @@ export default function ParentPortal({
 
               {/* Student initials */}
 
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[25px] border border-white/30 bg-white/15 text-2xl font-extrabold shadow-inner backdrop-blur sm:h-24 sm:w-24 sm:text-3xl">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[25px] border border-emerald-100 bg-white text-2xl font-extrabold text-emerald-700 shadow-sm sm:h-24 sm:w-24 sm:text-3xl">
                 {child.name
                   .split(" ")
                   .map((part) => part[0])
@@ -400,7 +403,7 @@ export default function ParentPortal({
               </div>
 
               <div>
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-blue-50">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/80 px-3 py-1 text-xs font-medium text-emerald-800">
                   <Sparkles size={13} />
                   Student profile
                 </div>
@@ -409,10 +412,10 @@ export default function ParentPortal({
                   {child.name}
                 </h1>
 
-                <p className="mt-1 text-sm text-blue-100">
+                <p className="mt-1 text-sm text-slate-600">
                   {child.className}
                 </p>
-                <div className="mt-2 flex items-center gap-2 text-sm text-indigo-100">
+                <div className="mt-2 flex items-center gap-2 text-sm text-slate-500">
   <CalendarDays size={16} />
 
   <span>
@@ -430,7 +433,7 @@ export default function ParentPortal({
   </span>
 </div>
 
-                <p className="mt-2 text-sm text-blue-100">
+                <p className="mt-2 text-sm text-slate-600">
                   Welcome! Here&apos;s your child&apos;s
                   learning overview.
                 </p>
@@ -440,9 +443,9 @@ export default function ParentPortal({
 
             {/* Attendance percentage */}
 
-            <div className="rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm sm:min-w-44">
+            <div className="rounded-2xl border border-emerald-100 bg-white/80 p-4 shadow-sm sm:min-w-44">
 
-              <p className="text-xs text-blue-100">
+              <p className="text-xs text-slate-500">
                 Attendance this month
               </p>
 
@@ -450,9 +453,9 @@ export default function ParentPortal({
                 {attendancePercent}%
               </p>
 
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
                 <div
-                  className="h-full rounded-full bg-emerald-300"
+                  className="h-full rounded-full bg-emerald-500"
                   style={{
                     width: `${attendancePercent}%`,
                   }}
@@ -474,7 +477,7 @@ export default function ParentPortal({
               value: `${attendancePercent}%`,
               note: "Based on recorded days",
               icon: CalendarDays,
-              style: "from-blue-50 to-sky-100/70",
+              style: "from-emerald-50 to-white",
               iconStyle: "bg-blue-100 text-blue-600",
             },
             {
@@ -484,7 +487,7 @@ export default function ParentPortal({
                 ? "Generated monthly fee"
                 : "Standard fee · not yet generated",
               icon: IndianRupee,
-              style: "from-violet-50 to-purple-100/70",
+              style: "from-white to-emerald-50",
               iconStyle: "bg-violet-100 text-violet-600",
             },
             {
@@ -502,7 +505,7 @@ export default function ParentPortal({
               value: money(totalOutstanding),
               note: "All generated fee charges",
               icon: Wallet,
-              style: "from-emerald-50 to-teal-100/70",
+              style: "from-emerald-50 to-white",
               iconStyle: "bg-emerald-100 text-emerald-600",
             },
           ].map((item) => {
@@ -818,7 +821,7 @@ export default function ParentPortal({
 
         {/* Contact section */}
 
-        <section className="flex flex-col justify-between gap-4 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-100 via-blue-50 to-cyan-100 p-5 sm:flex-row sm:items-center sm:p-6">
+        <section className="flex flex-col justify-between gap-4 rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 via-white to-green-50 p-5 sm:flex-row sm:items-center sm:p-6">
 
           <div>
 

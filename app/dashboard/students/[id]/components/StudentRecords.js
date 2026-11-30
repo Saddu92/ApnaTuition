@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/app/components/ToastProvider";
 
 import {
   Wallet,
@@ -117,6 +118,7 @@ export default function StudentRecords({
   attendanceRecords = [],
 }) {
   const router = useRouter();
+  const notify = useToast();
 
   const [activeTab, setActiveTab] = useState("fees");
 
@@ -124,8 +126,6 @@ export default function StudentRecords({
     useState(null);
 
   const [month, setMonth] = useState(getCurrentMonth);
-
-  const [success, setSuccess] = useState("");
 
   // Financial calculations
 
@@ -238,8 +238,6 @@ export default function StudentRecords({
   // Open existing payment modal
 
   function handleRecordPayment(fee) {
-    setSuccess("");
-
     setSelectedStudent({
       student_id: student.id,
       full_name: student.full_name,
@@ -259,11 +257,7 @@ export default function StudentRecords({
   function handlePaymentSuccess(payment) {
     setSelectedStudent(null);
 
-    setSuccess(
-      `Payment of ${money(
-        payment.amount_paid
-      )} recorded successfully.`
-    );
+    notify(`Payment of ${money(payment.amount_paid)} recorded successfully.`);
 
     router.refresh();
   }
@@ -338,20 +332,6 @@ export default function StudentRecords({
         </div>
 
       </div>
-
-      {/* Success notification */}
-
-      {success && (
-
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
-        >
-          <CheckCircle2 size={19} />
-          {success}
-        </div>
-
-      )}
 
       {/* Student records panel */}
 

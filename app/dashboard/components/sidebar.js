@@ -36,22 +36,22 @@ export default function Sidebar() {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col text-white">
+    <div className="flex h-full flex-col text-slate-700">
       {/* Brand */}
       <Link
         href="/dashboard"
         onClick={() => setMobileOpen(false)}
-        className="flex items-center gap-3 border-b border-white/10 px-6 py-7"
+        className="flex items-center gap-3 border-b border-slate-200 px-6 py-7"
       >
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-300 to-blue-500 shadow-lg shadow-blue-950/30">
-          <GraduationCap size={29} className="text-white" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+          <GraduationCap size={29} />
         </div>
 
         <div>
           <h1 className="text-xl font-extrabold tracking-tight">
             TuitionPro
           </h1>
-          <p className="mt-0.5 text-xs text-blue-100/75">
+          <p className="mt-0.5 text-xs text-slate-500">
             Learn · Practice · Grow
           </p>
         </div>
@@ -59,7 +59,7 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <div className="px-4 pt-7">
-        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-200/60">
+        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
           Workspace
         </p>
 
@@ -74,8 +74,8 @@ export default function Sidebar() {
                 onClick={() => setMobileOpen(false)}
                 className={`group flex items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-medium transition-all duration-200 ${
                   active
-                    ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg shadow-blue-950/20"
-                    : "text-blue-100/80 hover:bg-white/10 hover:text-white"
+                    ? "bg-emerald-600 text-white shadow-sm shadow-emerald-200"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -94,15 +94,15 @@ export default function Sidebar() {
       <div className="flex-1" />
 
       {/* Account */}
-      <div className="border-t border-white/10 p-4">
-        <div className="flex items-center gap-3 rounded-2xl bg-white/[0.07] p-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-400 to-blue-400 text-sm font-bold">
+      <div className="border-t border-slate-200 p-4">
+        <div className="flex items-center gap-3 rounded-2xl bg-slate-100 p-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-slate-700">
             A
           </div>
 
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">Tuition Admin</p>
-            <p className="mt-0.5 text-xs text-blue-100/60">
+            <p className="mt-0.5 text-xs text-slate-500">
               Administrator
             </p>
           </div>
@@ -110,7 +110,7 @@ export default function Sidebar() {
 
         <Link
           href="/login"
-          className="mt-3 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-blue-100/75 transition hover:bg-white/10 hover:text-white"
+          className="mt-3 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
         >
           <LogOut size={18} />
           Back to Login
@@ -122,9 +122,9 @@ export default function Sidebar() {
   return (
     <>
       {/* Mobile header */}
-      <header className="fixed inset-x-0 top-0 z-30 flex h-[68px] items-center justify-between border-b border-indigo-100 bg-white/90 px-4 backdrop-blur-xl lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-[68px] items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur-xl lg:hidden">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-500 text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
             <GraduationCap size={22} />
           </div>
           <span className="font-extrabold text-slate-800">TuitionPro</span>
@@ -141,7 +141,7 @@ export default function Sidebar() {
       </header>
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 overflow-y-auto bg-gradient-to-b from-[#172554] via-[#1e3a8a] to-[#263b91] shadow-xl shadow-indigo-950/10 lg:block">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 overflow-y-auto border-r border-slate-200 bg-white shadow-sm lg:block">
         {sidebarContent}
       </aside>
 
@@ -155,7 +155,7 @@ export default function Sidebar() {
             className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm"
           />
 
-          <aside className="ui-drawer-enter absolute inset-y-0 left-0 w-[290px] overflow-y-auto bg-gradient-to-b from-[#172554] via-[#1e3a8a] to-[#263b91] shadow-2xl">
+          <aside className="ui-drawer-enter absolute inset-y-0 left-0 w-[290px] overflow-y-auto border-r border-slate-200 bg-white shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
