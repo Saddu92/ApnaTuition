@@ -19,14 +19,9 @@ export default function GlobalLoader() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!loading) {
-      setVisible(false);
-      return;
-    }
-
     const timer = setTimeout(() => {
-      setVisible(true);
-    }, 300);
+      setVisible(loading);
+    }, loading ? 300 : 0);
 
     return () => clearTimeout(timer);
   }, [loading]);

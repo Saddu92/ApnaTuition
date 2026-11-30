@@ -61,6 +61,7 @@ function formatDate(value) {
 export default function NoticeCard({
   notice,
   today,
+  now,
   onEdit,
   onDelete,
   onTogglePublish,
@@ -79,7 +80,7 @@ export default function NoticeCard({
   const isScheduled =
     notice.is_published &&
     notice.published_at &&
-    new Date(notice.published_at).getTime() > Date.now();
+    new Date(notice.published_at).getTime() > now;
 
   const isVisible =
     notice.is_published &&

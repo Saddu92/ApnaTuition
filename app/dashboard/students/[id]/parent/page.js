@@ -249,7 +249,7 @@ Thank you for your cooperation.
           </div>
 
           <p className="mt-5 max-w-xl text-sm leading-6 text-slate-600">
-            Share a secure private link with the student's
+            Share a secure private link with the student&apos;s
             parent to access attendance, fees, notices
             and available academic records.
           </p>
@@ -346,7 +346,7 @@ Thank you for your cooperation.
           </div>
 
           <p className="mt-4 text-sm leading-6 text-slate-500">
-            Retrieve the student's existing private link or
+            Retrieve the student&apos;s existing private link or
             generate one if it does not already exist.
             Previously shared active links will remain valid.
           </p>
@@ -549,7 +549,7 @@ Thank you for your cooperation.
 
                 <p>
                   Keep this link private. Anyone who has this
-                  link can access the associated student's
+                  link can access the associated student&apos;s
                   parent portal. Share it only with the
                   authorized parent or guardian.
                 </p>

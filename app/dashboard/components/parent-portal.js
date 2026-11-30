@@ -5,7 +5,6 @@ import {
   GraduationCap,
   CalendarDays,
   Wallet,
-  Bell,
   CheckCircle2,
   IndianRupee,
   TrendingUp,

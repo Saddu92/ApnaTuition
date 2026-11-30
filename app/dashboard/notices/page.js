@@ -51,6 +51,7 @@ export default function NoticesPage() {
   // ================= STATES =================
 
   const [notices, setNotices] = useState([]);
+  const [now, setNow] = useState(0);
 
   const [loading, setLoading] = useState(true);
 
@@ -94,6 +95,7 @@ const [selectedNotice, setSelectedNotice] =
 
       if (error) throw error;
 
+      setNow(Date.now());
       setNotices(data || []);
       if (confirmRefresh) notify("Notices are up to date.");
 
@@ -114,9 +116,13 @@ const [selectedNotice, setSelectedNotice] =
   }, [notify, setError]);
 
   useEffect(() => {
-
-    fetchNotices();
-
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) fetchNotices();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [fetchNotices]);
 
   // ================= PUBLISH / UNPUBLISH =================
@@ -287,7 +293,7 @@ async function handleNoticeSuccess(
     (notice) =>
       notice.is_published &&
       notice.published_at &&
-      new Date(notice.published_at).getTime() <= Date.now() &&
+      new Date(notice.published_at).getTime() <= now &&
       (
         !notice.expires_at ||
         notice.expires_at >= today
@@ -347,7 +353,7 @@ async function handleNoticeSuccess(
       notice.is_published &&
       !isExpired &&
       notice.published_at &&
-      new Date(notice.published_at).getTime() <= Date.now();
+      new Date(notice.published_at).getTime() <= now;
 
     const matchesStatus =
       filter === "all" ||
@@ -636,6 +642,7 @@ async function handleNoticeSuccess(
               key={notice.id}
               notice={notice}
               today={today}
+              now={now}
               onEdit={handleEdit}
               onDelete={handleDelete}
               onTogglePublish={handleTogglePublish}

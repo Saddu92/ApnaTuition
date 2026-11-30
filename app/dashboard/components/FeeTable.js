@@ -94,7 +94,7 @@ ${details}
 Kindly arrange the payment.
 
 Thank you!
-Tuition Administration`;
+Shaikh Nazia`;
 
   return `https://wa.me/${phone}?text=${encodeURIComponent(
     message

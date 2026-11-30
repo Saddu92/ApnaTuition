@@ -10,7 +10,6 @@ import {
   CalendarCheck,
   Wallet,
   ChartNoAxesColumn,
-  Settings,
   LogOut,
   Menu,
   X,

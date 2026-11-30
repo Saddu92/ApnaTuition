@@ -9,7 +9,6 @@ import {
   CalendarDays,
   IndianRupee,
   BookOpen,
-  MessageCircle,
   ShieldCheck,
 } from "lucide-react";
 
@@ -328,7 +327,7 @@ export default async function StudentProfilePage({ params }) {
 
               <p className="mt-1 max-w-lg text-sm leading-6 text-slate-500">
                 Share a private link with the parent to access
-                their child's attendance, fee records, payment
+                their child&apos;s attendance, fee records, payment
                 history, notices and available academic progress
                 without login.
               </p>

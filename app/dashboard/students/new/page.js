@@ -3,11 +3,15 @@
 
 import { useFeedbackState, useToast } from "@/app/components/ToastProvider";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, UserPlus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+
+function getToday() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export default function AddStudentPage() {
   const router = useRouter();
@@ -16,22 +20,14 @@ export default function AddStudentPage() {
   const [, setError] = useFeedbackState(true);
   const notify = useToast();
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     full_name: "",
     parent_name: "",
     parent_phone: "",
     standard: "",
     monthly_fee: "",
-    joining_date: "",
-  });
-
-  // Set today's date after the component mounts.
-  useEffect(() => {
-    setForm((previous) => ({
-      ...previous,
-      joining_date: new Date().toISOString().slice(0, 10),
-    }));
-  }, []);
+    joining_date: getToday(),
+  }));
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -142,7 +138,7 @@ const { error: insertError } = await supabase
               </h1>
 
               <p className="mt-1 text-sm text-slate-500">
-                Enter the student's and parent's details.
+                Enter the student&apos;s and parent&apos;s details.
               </p>
             </div>
           </div>
@@ -153,7 +149,7 @@ const { error: insertError } = await supabase
                 htmlFor="full_name"
                 className="mb-2 block text-sm font-medium text-slate-700"
               >
-                Student's Full Name *
+                Student&apos;s Full Name *
               </label>
 
               <input
@@ -199,7 +195,7 @@ const { error: insertError } = await supabase
                 htmlFor="parent_name"
                 className="mb-2 block text-sm font-medium text-slate-700"
               >
-                Parent's Name
+                Parent&apos;s Name
               </label>
 
               <input
@@ -217,7 +213,7 @@ const { error: insertError } = await supabase
                 htmlFor="parent_phone"
                 className="mb-2 block text-sm font-medium text-slate-700"
               >
-                Parent's Phone Number
+                Parent&apos;s Phone Number
               </label>
 
               <input

@@ -654,7 +654,7 @@ Receipt No: ${paymentResult.receipt_number}
 Thank you for your payment and continued support!
 
 Regards,
-Tuition Administration`;
+Shaikh Nazia`;
 
     return `https://wa.me/${phone}?text=${encodeURIComponent(
       message
