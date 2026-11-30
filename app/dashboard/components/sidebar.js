@@ -155,7 +155,7 @@ export default function Sidebar() {
             className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm"
           />
 
-          <aside className="absolute inset-y-0 left-0 w-[290px] overflow-y-auto bg-gradient-to-b from-[#172554] via-[#1e3a8a] to-[#263b91] shadow-2xl">
+          <aside className="ui-drawer-enter absolute inset-y-0 left-0 w-[290px] overflow-y-auto bg-gradient-to-b from-[#172554] via-[#1e3a8a] to-[#263b91] shadow-2xl">
             {sidebarContent}
           </aside>
         </div>

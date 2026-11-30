@@ -18,14 +18,11 @@ import {
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
+import Toast from "@/app/components/Toast";
+import formatCurrency from "../fees/formatCurrency";
+import styles from "../fees/fees.module.css";
 
 const supabase = createClient();
-
-// Currency formatting
-const formatCurrency = (amount) =>
-  `₹${Number(amount || 0).toLocaleString("en-IN", {
-    maximumFractionDigits: 2,
-  })}`;
 
 // Convert currency to integer paise
 const toPaise = (amount) =>
@@ -108,6 +105,7 @@ export default function RecordPaymentModal({
 
   const [error, setError] = useState("");
   const [fetchError, setFetchError] = useState("");
+  const [toast, setToast] = useState(null);
 
   const [paymentResult, setPaymentResult] =
     useState(null);
@@ -118,6 +116,21 @@ export default function RecordPaymentModal({
   const [reloadKey, setReloadKey] = useState(0);
 
   const submitting = useRef(false);
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const opener = document.activeElement;
+    const originalOverflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      dialog.close();
+      document.body.style.overflow = originalOverflow;
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
 
   // Fetch all pending billing cycles
   useEffect(() => {
@@ -191,14 +204,14 @@ export default function RecordPaymentModal({
 
         setAmounts(initialAmounts);
         setSelectedMonths(initialSelection);
+        if (reloadKey > 0) setToast({ message: "Pending fees loaded." });
 
       } catch (err) {
         console.error("Fetch pending fees error:", err);
 
         if (!cancelled) {
-          setFetchError(
-            err.message || "Unable to load pending fees."
-          );
+          setFetchError("Unable to load pending fees. Please try again.");
+          setToast({ message: "Unable to load pending fees.", failed: true });
         }
       } finally {
         if (!cancelled) {
@@ -435,6 +448,7 @@ export default function RecordPaymentModal({
 
     setLoading(true);
     setError("");
+    setToast(null);
 
     try {
       // Persist the exact request before sending it.
@@ -463,20 +477,26 @@ export default function RecordPaymentModal({
 
       setPaymentResult(data);
       setPendingRequest(null);
-
-      sessionStorage.removeItem(storageKey);
+      setToast({ message: `${formatCurrency(data.amount_paid)} recorded for ${data.student_name || student.full_name}.` });
 
     } catch (err) {
       console.error("Record payment error:", err);
 
       setError(
-        (err.message || "Unable to confirm payment.") +
-        " Check payment history or retry the same request. Do not record a new payment for the same transaction."
+        "Unable to confirm payment. Check payment history or retry the same request."
       );
+      setToast({ message: "Payment could not be confirmed.", failed: true });
+      return;
 
     } finally {
       submitting.current = false;
       setLoading(false);
+    }
+
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch (err) {
+      console.error("Unable to clear saved payment request:", err);
     }
   }
 
@@ -664,14 +684,15 @@ Tuition Administration`;
   const whatsappLink = getWhatsAppLink();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 backdrop-blur-sm sm:p-4">
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="payment-modal-title"
-        className="max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl"
-      >
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="payment-modal-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        handleClose();
+      }}
+      className={styles.paymentDialog + " fixed inset-x-0 bottom-0 m-0 max-h-[94dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:inset-0 sm:m-auto sm:max-w-2xl sm:rounded-3xl"}
+    >
 
         {/* Modal header */}
 
@@ -692,7 +713,7 @@ Tuition Administration`;
               </h2>
 
               <p className="text-sm text-slate-500">
-                Manage month-wise tuition fees
+                {student.full_name} · Standard {student.standard || "—"}
               </p>
             </div>
 
@@ -703,7 +724,7 @@ Tuition Administration`;
             disabled={loading}
             onClick={handleClose}
             aria-label="Close payment modal"
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-50"
           >
             <X size={22} />
           </button>
@@ -725,10 +746,6 @@ Tuition Administration`;
               <h3 className="mt-4 text-xl font-bold text-slate-900">
                 Payment Successful!
               </h3>
-
-              <p className="mt-2 text-sm text-slate-500">
-                Payment has been recorded successfully.
-              </p>
 
               <h2 className="mt-5 text-4xl font-bold text-emerald-600">
                 {formatCurrency(paymentResult.amount_paid)}
@@ -994,7 +1011,6 @@ Tuition Administration`;
 
             {error && (
               <div
-                role="alert"
                 className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
               >
                 {error}
@@ -1008,7 +1024,7 @@ Tuition Administration`;
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 font-semibold text-white disabled:opacity-50"
             >
               {loading ? (
-                <Loader2 size={20} className="animate-spin" />
+                <Loader2 size={20} className="motion-safe:animate-spin" />
               ) : (
                 <RefreshCw size={20} />
               )}
@@ -1033,7 +1049,7 @@ Tuition Administration`;
 
             <Loader2
               size={36}
-              className="animate-spin text-blue-600"
+              className="motion-safe:animate-spin text-blue-600"
             />
 
             <p className="mt-4 font-semibold text-slate-700">
@@ -1067,9 +1083,10 @@ Tuition Administration`;
 
             <button
               type="button"
-              onClick={() =>
-                setReloadKey((previous) => previous + 1)
-              }
+              onClick={() => {
+                setToast(null);
+                setReloadKey((previous) => previous + 1);
+              }}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 font-semibold text-white"
             >
               <RefreshCw size={18} />
@@ -1084,26 +1101,8 @@ Tuition Administration`;
 
           <form
             onSubmit={handleSubmit}
-            className="space-y-6 p-5 sm:p-6"
+            className="space-y-5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
           >
-
-            {/* Student information */}
-
-            <div className="rounded-2xl border border-slate-200 p-4">
-
-              <p className="text-xs font-medium uppercase text-slate-400">
-                Student
-              </p>
-
-              <h3 className="mt-1 text-lg font-bold text-slate-900">
-                {student.full_name}
-              </h3>
-
-              <p className="text-sm text-slate-500">
-                Standard {student.standard || "—"}
-              </p>
-
-            </div>
 
             {/* Fee summary cards */}
 
@@ -1223,7 +1222,7 @@ Tuition Administration`;
                       type="button"
                       disabled={formLocked}
                       onClick={selectAllMonths}
-                      className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600"
+                      className="min-h-11 rounded-xl bg-blue-50 px-3 text-sm font-semibold text-blue-600"
                     >
                       Select All
                     </button>
@@ -1232,7 +1231,7 @@ Tuition Administration`;
                       type="button"
                       disabled={formLocked}
                       onClick={selectDueMonths}
-                      className="rounded-lg bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-600"
+                      className="min-h-11 rounded-xl bg-orange-50 px-3 text-sm font-semibold text-orange-600"
                     >
                       Select Due Only
                     </button>
@@ -1241,7 +1240,7 @@ Tuition Administration`;
                       type="button"
                       disabled={formLocked}
                       onClick={clearAllMonths}
-                      className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600"
+                      className="min-h-11 rounded-xl bg-slate-100 px-3 text-sm font-semibold text-slate-600"
                     >
                       Clear All
                     </button>
@@ -1462,7 +1461,7 @@ Tuition Administration`;
                                   onClick={() =>
                                     setFullPayment(fee)
                                   }
-                                  className="rounded-lg bg-blue-100 px-3 py-2 text-xs font-semibold text-blue-700"
+                                  className="min-h-11 rounded-xl bg-blue-100 px-3 text-sm font-semibold text-blue-700"
                                 >
                                   Full Payment
                                 </button>
@@ -1473,7 +1472,7 @@ Tuition Administration`;
                                   onClick={() =>
                                     setHalfPayment(fee)
                                   }
-                                  className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600"
+                                  className="min-h-11 rounded-xl bg-slate-100 px-3 text-sm font-semibold text-slate-600"
                                 >
                                   Half Payment
                                 </button>
@@ -1666,36 +1665,25 @@ Tuition Administration`;
 
                 )}
 
-                {/* Submit button */}
-
-                <button
-                  type="submit"
-                  disabled={
-                    formLocked || !isValidPayment
-                  }
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-
-                  {loading ? (
-
-                    <>
-                      <Loader2
-                        size={20}
-                        className="animate-spin"
-                      />
-                      Recording Payment...
-                    </>
-
-                  ) : (
-
-                    <>
-                      <Wallet size={20} />
-                      Record {formatCurrency(totalPayment)} Payment
-                    </>
-
-                  )}
-
-                </button>
+                <div className="sticky bottom-0 z-10 -mx-4 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6">
+                  <button
+                    type="submit"
+                    disabled={formLocked || !isValidPayment}
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 size={20} className="motion-safe:animate-spin" />
+                        Recording payment…
+                      </>
+                    ) : (
+                      <>
+                        <Wallet size={20} className="shrink-0" />
+                        Record {formatCurrency(totalPayment)}
+                      </>
+                    )}
+                  </button>
+                </div>
 
               </>
 
@@ -1705,8 +1693,7 @@ Tuition Administration`;
 
         )}
 
-      </div>
-
-    </div>
+      <Toast toast={toast} setToast={setToast} inDialog />
+    </dialog>
   );
 }

@@ -17,7 +17,7 @@ import {
   Receipt,
 } from "lucide-react";
 
-import RecordPaymentModal from "../../../students/[id]/components/StudentRecords.js";
+import RecordPaymentModal from "@/app/dashboard/components/RecordPaymentModal";
 
 const money = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN", {

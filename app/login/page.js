@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useFeedbackState, useToast } from "@/app/components/ToastProvider";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -9,7 +11,8 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useFeedbackState(true);
+  const notify = useToast();
   const [loading, setLoading] = useState(false);
 
   async function handleLogin(event) {
@@ -30,6 +33,7 @@ export default function LoginPage() {
       return;
     }
 
+    notify("Signed in successfully.");
     router.replace("/dashboard");
     router.refresh();
   } catch {
@@ -43,7 +47,7 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
       <form
         onSubmit={handleLogin}
-        className="w-full max-w-md space-y-5 rounded-2xl bg-white p-8 shadow"
+        className="ui-enter w-full max-w-md space-y-5 rounded-2xl bg-white p-8 shadow"
       >
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
@@ -85,7 +89,7 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p className="text-sm text-red-600">
             {error}
           </p>
         )}

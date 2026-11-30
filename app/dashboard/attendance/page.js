@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useFeedbackState } from "@/app/components/ToastProvider";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -32,8 +34,8 @@ export default function AttendancePage() {
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [loadingAttendance, setLoadingAttendance] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [error, setError] = useFeedbackState(true);
+  const [message, setMessage] = useFeedbackState();
 
   // Load all active students.
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function AttendancePage() {
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, [supabase, setError]);
 
   // Load saved attendance whenever the selected date changes.
   useEffect(() => {
@@ -104,7 +106,7 @@ export default function AttendancePage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedDate, supabase]);
+  }, [selectedDate, supabase, setError, setMessage]);
 
   const presentCount = students.filter(
     (student) => attendance[student.id] === "present"
@@ -271,7 +273,6 @@ export default function AttendancePage() {
       {/* Success and error messages */}
       {error && (
         <div
-          role="alert"
           className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
         >
           {error}
@@ -280,7 +281,6 @@ export default function AttendancePage() {
 
       {message && (
         <div
-          role="status"
           className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
         >
           {message}
@@ -307,7 +307,7 @@ export default function AttendancePage() {
 
         {isLoading ? (
           <div className="flex items-center justify-center gap-3 p-12 text-sm text-slate-500">
-            <LoaderCircle size={20} className="animate-spin" />
+            <LoaderCircle size={20} className="motion-safe:animate-spin" />
             Loading students and attendance...
           </div>
         ) : students.length === 0 ? (
@@ -394,7 +394,7 @@ export default function AttendancePage() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? (
-              <LoaderCircle size={18} className="animate-spin" />
+              <LoaderCircle size={18} className="motion-safe:animate-spin" />
             ) : (
               <Save size={18} />
             )}

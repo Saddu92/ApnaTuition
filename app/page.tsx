@@ -40,7 +40,7 @@ export default function Home() {
           Tuition Manager
         </h1>
 
-        <p className="mt-4 text-gray-600">{status}</p>
+        <p role="status" className="mt-4 text-gray-600">{status}</p>
       </div>
     </main>
   );

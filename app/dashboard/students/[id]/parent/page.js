@@ -1,5 +1,7 @@
 "use client";
 
+import { useFeedbackState, useToast } from "@/app/components/ToastProvider";
+
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -31,7 +33,8 @@ export default function ParentLinkPage() {
   const [loading, setLoading] = useState(false);
   const [studentLoading, setStudentLoading] = useState(true);
 
-  const [error, setError] = useState("");
+  const [error, setError] = useFeedbackState(true);
+  const notify = useToast();
   const [parentUrl, setParentUrl] = useState("");
   const [student, setStudent] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -86,7 +89,7 @@ export default function ParentLinkPage() {
     return () => {
       cancelled = true;
     };
-  }, [studentId]);
+  }, [studentId, setError]);
 
   // ================= GENERATE OR RETRIEVE LINK =================
 
@@ -116,6 +119,7 @@ export default function ParentLinkPage() {
       const url = `${window.location.origin}/parent/${data}`;
 
       setParentUrl(url);
+      notify("Parent portal link is ready.");
 
     } catch (err) {
       console.error("Parent link generation failed:", err.message);
@@ -136,6 +140,7 @@ export default function ParentLinkPage() {
       await navigator.clipboard.writeText(parentUrl);
       setCopied(true);
       setError("");
+      notify("Parent portal link copied.");
     } catch {
       setError(
         "Could not copy the link. Please copy it manually."
@@ -193,7 +198,7 @@ Thank you for your cooperation.
         <div className="flex items-center gap-3 text-slate-500">
           <Loader2
             size={24}
-            className="animate-spin text-indigo-600"
+            className="motion-safe:animate-spin text-indigo-600"
           />
 
           Loading student details...
@@ -365,7 +370,7 @@ Thank you for your cooperation.
             {loading ? (
               <RefreshCw
                 size={18}
-                className="animate-spin"
+                className="motion-safe:animate-spin"
               />
             ) : (
               <QrCode size={18} />

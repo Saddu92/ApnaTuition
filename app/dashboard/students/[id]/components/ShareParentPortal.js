@@ -1,5 +1,7 @@
 "use client";
 
+import { useFeedbackState, useToast } from "@/app/components/ToastProvider";
+
 import { useState, useRef } from "react";
 
 import {
@@ -17,7 +19,8 @@ import {
 
 export default function ShareParentPortal({ student }) {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useFeedbackState(true);
+  const notify = useToast();
   const [fallbackLink, setFallbackLink] = useState("");
 
   const submitting = useRef(false);
@@ -157,9 +160,11 @@ Thank you for your cooperation.
 
       if (whatsappWindow && !whatsappWindow.closed) {
         whatsappWindow.location.replace(whatsappUrl);
+        notify("WhatsApp opened with the parent portal link.");
       } else {
         // Fallback if the browser blocks the popup.
         setFallbackLink(whatsappUrl);
+        notify("WhatsApp link is ready to open.");
       }
 
     } catch (err) {
@@ -191,7 +196,7 @@ Thank you for your cooperation.
         {loading ? (
           <Loader2
             size={19}
-            className="animate-spin"
+            className="motion-safe:animate-spin"
           />
         ) : (
           <MessageCircle size={19} />

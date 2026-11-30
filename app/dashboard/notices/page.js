@@ -1,5 +1,7 @@
 "use client";
 
+import { useFeedbackState, useToast } from "@/app/components/ToastProvider";
+
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 
@@ -59,9 +61,10 @@ export default function NoticesPage() {
 
   const [category, setCategory] = useState("all");
 
-  const [error, setError] = useState("");
+  const [error, setError] = useFeedbackState(true);
 
-  const [success, setSuccess] = useState("");
+  const [success, setSuccess] = useFeedbackState();
+  const notify = useToast();
 
   const [busy, setBusy] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -73,7 +76,7 @@ const [selectedNotice, setSelectedNotice] =
 
   // ================= FETCH NOTICES =================
 
-  const fetchNotices = useCallback(async () => {
+  const fetchNotices = useCallback(async (confirmRefresh = false) => {
 
     setLoading(true);
     setError("");
@@ -93,6 +96,7 @@ const [selectedNotice, setSelectedNotice] =
       if (error) throw error;
 
       setNotices(data || []);
+      if (confirmRefresh) notify("Notices are up to date.");
 
     } catch (error) {
 
@@ -108,7 +112,7 @@ const [selectedNotice, setSelectedNotice] =
 
     }
 
-  }, []);
+  }, [notify, setError]);
 
   useEffect(() => {
 
@@ -406,14 +410,14 @@ async function handleNoticeSuccess(
           <button
             type="button"
             disabled={loading || busy}
-            onClick={fetchNotices}
+            onClick={() => fetchNotices(true)}
             className="rounded-xl border border-slate-200 bg-white p-3 text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
             aria-label="Refresh notices"
           >
 
             <RefreshCw
               size={19}
-              className={loading ? "animate-spin" : ""}
+              className={loading ? "motion-safe:animate-spin" : ""}
             />
 
           </button>
@@ -583,7 +587,7 @@ async function handleNoticeSuccess(
 
           <Loader2
             size={32}
-            className="animate-spin text-blue-600"
+            className="motion-safe:animate-spin text-blue-600"
           />
 
           <p className="mt-4 text-sm text-slate-500">
@@ -602,7 +606,7 @@ async function handleNoticeSuccess(
 
           <button
             type="button"
-            onClick={fetchNotices}
+            onClick={() => fetchNotices(true)}
             className="mt-4 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
           >
             Try Again

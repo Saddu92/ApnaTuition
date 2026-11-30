@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useFeedbackState } from "@/app/components/ToastProvider";
+
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -18,8 +20,8 @@ export default function EditStudentPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [error, setError] = useFeedbackState(true);
+  const [success, setSuccess] = useFeedbackState();
 
   const [form, setForm] = useState({
   full_name: "",
@@ -70,7 +72,7 @@ export default function EditStudentPage() {
     }
 
     if (id) loadStudent();
-  }, [id]);
+  }, [id, setError]);
 
   function handleChange(event) {
     const { name, value, type, checked } = event.target;
@@ -140,7 +142,7 @@ export default function EditStudentPage() {
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center gap-3 text-slate-500">
-        <LoaderCircle className="animate-spin" size={22} />
+        <LoaderCircle className="motion-safe:animate-spin" size={22} />
         Loading student details...
       </div>
     );
@@ -339,7 +341,7 @@ export default function EditStudentPage() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? (
-              <LoaderCircle size={17} className="animate-spin" />
+              <LoaderCircle size={17} className="motion-safe:animate-spin" />
             ) : (
               <Save size={17} />
             )}

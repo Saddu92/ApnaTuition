@@ -1,97 +1,45 @@
+import { Clock, IndianRupee, Wallet } from "lucide-react";
+import formatCurrency from "../fees/formatCurrency";
 
-import {
-  Wallet,
-  IndianRupee,
-  Clock,
-} from "lucide-react";
+export default function FeeStats({ students, view }) {
+  const totals = students.reduce((sum, student) => ({
+    billed: sum.billed + Number(student.total_fee || 0),
+    paid: sum.paid + Number(student.total_paid || 0),
+    balance: sum.balance + Number(student.pending_amount || 0),
+  }), { billed: 0, paid: 0, balance: 0 });
 
-export default function FeeStats({
-  students = [],
-}) {
-  const totalFees = students.reduce(
-    (sum, student) =>
-      sum + Number(student.total_fee || 0),
-    0
-  );
-
-  const totalPaid = students.reduce(
-    (sum, student) =>
-      sum + Number(student.total_paid || 0),
-    0
-  );
-
-  const totalBalance = students.reduce(
-    (sum, student) =>
-      sum + Number(student.pending_amount || 0),
-    0
-  );
-
-  const formatCurrency = (amount) =>
-    `₹${amount.toLocaleString("en-IN", {
-      maximumFractionDigits: 2,
-    })}`;
+  const progress = totals.billed > 0
+    ? Math.max(0, Math.min(100, (totals.paid / totals.billed) * 100))
+    : 0;
 
   const stats = [
-    {
-      title: "Total Fees",
-      value: totalFees,
-      description: "Total generated tuition fees",
-      icon: Wallet,
-      color: "bg-blue-100 text-blue-600",
-      textColor: "text-slate-900",
-    },
-    {
-      title: "Total Paid",
-      value: totalPaid,
-      description: "Payments received against fees",
-      icon: IndianRupee,
-      color: "bg-emerald-100 text-emerald-600",
-      textColor: "text-emerald-600",
-    },
-    {
-      title: "Balance Fees",
-      value: totalBalance,
-      description: "Total unpaid fees, including upcoming",
-      icon: Clock,
-      color: "bg-orange-100 text-orange-600",
-      textColor: "text-orange-600",
-    },
+    { label: "Billed", value: totals.billed, icon: Wallet, color: "bg-indigo-50 text-indigo-700" },
+    { label: "Collected", value: totals.paid, icon: IndianRupee, color: "bg-emerald-50 text-emerald-700" },
+    { label: "Outstanding", value: totals.balance, icon: Clock, color: "bg-amber-50 text-amber-800" },
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
-
-      {stats.map((stat) => {
-        const Icon = stat.icon;
-
-        return (
-          <div
-            key={stat.title}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
-            <div className="flex items-center justify-between">
-
-              <p className="text-sm font-medium text-slate-500">
-                {stat.title}
-              </p>
-
-              <div className={`rounded-xl p-3 ${stat.color}`}>
-                <Icon size={21} />
-              </div>
-
+    <section aria-label="Fee summary" className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <dl className="grid divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {stats.map(({ label, value, icon: Icon, color }) => (
+          <div key={label} className="flex items-center gap-3 px-4 py-3 sm:p-5">
+            <span className={color + " grid size-10 shrink-0 place-items-center rounded-xl"}><Icon size={19} /></span>
+            <div className="min-w-0">
+              <dt className="text-sm font-medium text-slate-600">{label}</dt>
+              <dd className="break-words text-xl font-bold tracking-tight tabular-nums sm:text-2xl">{formatCurrency(value)}</dd>
             </div>
-
-            <h2 className={`mt-4 text-3xl font-bold ${stat.textColor}`}>
-              {formatCurrency(stat.value)}
-            </h2>
-
-            <p className="mt-2 text-xs text-slate-500">
-              {stat.description}
-            </p>
           </div>
-        );
-      })}
-
-    </div>
+        ))}
+      </dl>
+      <div className="border-t border-slate-100 px-4 py-4 sm:px-5">
+        <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold">
+          <span id="collection-progress-label">{view === "monthly" ? "Monthly collection" : "Overall collection"}</span>
+          <span className="text-emerald-700 tabular-nums">{progress.toFixed(1)}%</span>
+        </div>
+        <div role="progressbar" aria-labelledby="collection-progress-label" aria-valuenow={Number(progress.toFixed(1))} className="h-2 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 motion-safe:transition-[width] motion-safe:duration-500" style={{ width: progress + "%" }} />
+        </div>
+      </div>
+    </section>
   );
 }

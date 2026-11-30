@@ -1,5 +1,7 @@
 "use client";
 
+import Toast from "@/app/components/Toast";
+
 import { useState, useRef } from "react";
 
 import {
@@ -93,7 +95,13 @@ export default function NoticeModal({
 
   const [saveMode, setSaveMode] = useState(null);
 
-  const [error, setError] = useState("");
+  const [error, setErrorMessage] = useState("");
+  const [toast, setToast] = useState(null);
+
+  function setError(message) {
+    setErrorMessage(message);
+    setToast(message ? { message, failed: true } : null);
+  }
 
   const submitting = useRef(false);
 
@@ -290,7 +298,7 @@ export default function NoticeModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="notice-modal-title"
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+        className="ui-enter flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
       >
 
         {/* ================= HEADER ================= */}
@@ -607,7 +615,7 @@ export default function NoticeModal({
             {loading && saveMode === "draft" ? (
               <Loader2
                 size={17}
-                className="animate-spin"
+                className="motion-safe:animate-spin"
               />
             ) : (
               <FileText size={17} />
@@ -631,7 +639,7 @@ export default function NoticeModal({
             {loading && saveMode === "publish" ? (
               <Loader2
                 size={17}
-                className="animate-spin"
+                className="motion-safe:animate-spin"
               />
             ) : (
               <Send size={17} />
@@ -647,6 +655,7 @@ export default function NoticeModal({
 
         </footer>
 
+        <Toast toast={toast} setToast={setToast} inDialog />
       </div>
 
     </div>

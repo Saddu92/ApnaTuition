@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useFeedbackState, useToast } from "@/app/components/ToastProvider";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -11,7 +13,8 @@ export default function AddStudentPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useFeedbackState(true);
+  const notify = useToast();
 
   const [form, setForm] = useState({
     full_name: "",
@@ -105,6 +108,7 @@ const { error: insertError } = await supabase
       }
 
       // Return to the student list after successful insertion.
+      notify("Student added successfully.");
       router.push("/dashboard/students");
       router.refresh();
     } catch (err) {

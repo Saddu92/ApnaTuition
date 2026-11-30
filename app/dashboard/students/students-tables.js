@@ -1,4 +1,6 @@
-﻿"use client";
+"use client";
+
+import { useFeedbackState } from "@/app/components/ToastProvider";
 
 import { useMemo, useState, useRef } from "react";
 import Link from "next/link";
@@ -47,8 +49,8 @@ export default function StudentsTable({ students = [] }) {
   const [standard, setStandard] = useState("all");
 
   const [processingId, setProcessingId] = useState(null);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [error, setError] = useFeedbackState(true);
+  const [success, setSuccess] = useFeedbackState();
 
   const submitting = useRef(false);
 
@@ -631,7 +633,7 @@ export default function StudentsTable({ students = [] }) {
                           <>
                             <Loader2
                               size={15}
-                              className="animate-spin"
+                              className="motion-safe:animate-spin"
                             />
                             Processing...
                           </>

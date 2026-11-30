@@ -1,9 +1,18 @@
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 import ParentPortal from "../../dashboard/components/parent-portal.js";
 
-export default async function ParentTokenPage({ params }) {
+export default function ParentTokenPage({ params }) {
+  return (
+    <Suspense fallback={<p role="status" className="p-6 text-slate-600">Loading parent portal…</p>}>
+      <ParentTokenContent params={params} />
+    </Suspense>
+  );
+}
+
+async function ParentTokenContent({ params }) {
   await connection();
 
   const { token } = await params;
